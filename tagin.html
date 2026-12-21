@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="auth.js"></script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1a15">
+<title>Hệ thống nội bộ cửa hàng | Barcode tag in</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%2300843D%27%2F%3E%3C%2Fsvg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}</script>
+<style>
+:root {
+  --green: #008061;
+  --green-dark: #00634b;
+  --green-soft: #e5f4ef;
+  --orange: #f37021;
+  --orange-dark: #d85a0f;
+  --red: #e2231a;
+  --red-soft: #fdecea;
+  --ink: #14201c;
+  --muted: #5d6c66;
+  --line: #dbe4e0;
+  --bg: #f1f5f3;
+  --card: #ffffff;
+  --radius: 16px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--bg); color: var(--ink);
+  min-height: 100vh; line-height: 1.45; -webkit-font-smoothing: antialiased;
+}
+button, input, select { font-family: inherit; }
+:focus-visible { outline: 3px solid rgba(0,128,97,.45); outline-offset: 2px; }
+
+.app { max-width: 480px; margin: 0 auto; padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- Header ---------- */
+.header {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--card);
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
+  display: flex; align-items: center; gap: 12px;
+  box-shadow: 0 1px 0 var(--line);
+}
+.header::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
+  background: linear-gradient(to right, var(--green) 0 36%, var(--red) 36% 66%, var(--orange) 66% 100%);
+}
+.logo { height: 34px; width: auto; flex: none; }
+.title { flex: 1; min-width: 0; }
+.title h1 { font-size: 17px; font-weight: 700; letter-spacing: -.2px; line-height: 1.2; }
+.title p { font-size: 12px; color: var(--muted); }
+.icon-btn {
+  flex: none; width: 42px; height: 42px; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--line); color: var(--ink);
+  display: grid; place-items: center; cursor: pointer; font-size: 18px;
+}
+.icon-btn:active { background: var(--line); }
+.icon-btn svg { width: 20px; height: 20px; }
+
+.main { padding: 14px 14px 0; }
+
+/* ---------- Thẻ & ô nhập ---------- */
+.card {
+  background: var(--card); border-radius: var(--radius);
+  border: 1px solid var(--line); padding: 16px;
+  box-shadow: 0 1px 2px rgba(20,32,28,.04);
+}
+.toolbar-row { display: flex; gap: 10px; }
+.toolbar-row + .toolbar-row { margin-top: 10px; }
+.search-wrap { position: relative; flex: 1; min-width: 0; }
+.search-wrap svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+input[type="text"], input[type="number"], input[type="date"], select {
+  width: 100%; height: 52px; padding: 0 14px;
+  font-size: 16px; color: var(--ink);
+  background: #fff; border: 1.5px solid #c9d5d0; border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.search-wrap input { padding-left: 40px; }
+input::placeholder { color: #8a9892; }
+input:focus, select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(0,128,97,.15); }
+select { appearance: none; -webkit-appearance: none; padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235d6c66' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; }
+.sort-select { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; }
+
+/* ---------- Chọn loại (Foods Ambient / Foods Steam / Drinks / Khác) ---------- */
+.seg { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; background: var(--bg); border: 1.5px solid #c9d5d0; border-radius: 14px; }
+.seg-btn {
+  flex: 1 1 calc(50% - 8px); height: 46px; border: 0; border-radius: 10px; background: transparent;
+  font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; touch-action: manipulation;
+  transition: background .15s, color .15s;
+}
+.seg-btn.active { background: var(--green); color: #fff; box-shadow: 0 1px 4px rgba(0,128,97,.35); }
+.seg-btn:not(.active):active { background: var(--line); }
+.badge-cat { color: #7a3d00; background: #fff1e4; border-color: #f9d3b2; }
+
+/* ---------- Nút ---------- */
+.btn {
+  height: 52px; padding: 0 18px; border: 0; border-radius: 12px;
+  font-size: 16px; font-weight: 600; color: #fff; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  touch-action: manipulation; transition: transform .1s, background .15s;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .55; pointer-events: none; }
+.btn-primary { background: var(--green); }
+.btn-primary:hover { background: var(--green-dark); }
+.btn-secondary { background: #fff; color: var(--ink); border: 1.5px solid #c9d5d0; }
+.btn-secondary:active { background: var(--bg); }
+.btn-print { display: none; width: 100%; margin-top: 12px; font-size: 15px; background: var(--orange); }
+.btn-print:hover { background: var(--orange-dark); }
+
+/* ---------- Danh sách ---------- */
+.list-meta { display: flex; justify-content: space-between; align-items: center; margin: 16px 4px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.empty-hint, .loading { text-align: center; color: var(--muted); padding: 40px 20px; font-weight: 500; font-size: 14.5px; display: none; }
+#itemList { display: none; flex-direction: column; gap: 12px; }
+.item-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; box-shadow: 0 1px 2px rgba(20,32,28,.04);
+}
+.item-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.food-name { font-weight: 700; font-size: 16px; line-height: 1.3; }
+.item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.pill-btn { border: 0; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; min-height: 36px; touch-action: manipulation; }
+.pill-btn:active { transform: scale(.95); }
+.pill-edit { background: var(--green-soft); color: var(--green-dark); }
+.pill-delete { background: var(--red-soft); color: #a91811; }
+.barcode-container { display: block; text-align: center; background: #fff; padding: 10px; border-radius: 12px; border: 1px solid var(--line); }
+.barcode-img { max-width: 100%; height: auto; display: inline-block; }
+.no-barcode { color: var(--red); font-size: 13px; font-weight: 600; }
+.item-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.badge { display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.badge-expiry { color: #a91811; background: var(--red-soft); border-color: #f6c4c0; }
+.badge-store { color: var(--green-dark); background: var(--green-soft); border-color: #bfe0d6; }
+.badge-missing { color: #8a4a00; background: #fff1e4; border-color: #f9d3b2; }
+.link-btn { background: none; border: 0; color: var(--red); font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 4px; }
+
+/* ---------- Nút thêm ---------- */
+.fab {
+  position: fixed; right: max(18px, calc(50% - 222px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer;
+  font-size: 30px; font-weight: 400; color: #fff; line-height: 1;
+  background: var(--orange); box-shadow: 0 6px 18px rgba(216,90,15,.4);
+  display: flex; align-items: center; justify-content: center; z-index: 60;
+  transition: transform .1s, background .15s;
+}
+.fab:hover { background: var(--orange-dark); }
+.fab:active { transform: scale(.92); }
+
+/* ---------- Bottom sheet ---------- */
+.sheet-overlay, .alert-overlay {
+  display: none; position: fixed; inset: 0; z-index: 100;
+  background: rgba(20,32,28,.5); opacity: 0; transition: opacity .2s ease;
+}
+.sheet-overlay { align-items: flex-end; justify-content: center; }
+.alert-overlay { align-items: center; justify-content: center; z-index: 150; padding: 20px; }
+.sheet-overlay.open, .alert-overlay.open { display: flex; }
+.sheet-overlay.show, .alert-overlay.show { opacity: 1; }
+.sheet-box {
+  width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+  background: var(--card); border-radius: 22px 22px 0 0;
+  padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(40px); transition: transform .25s ease-out;
+}
+.sheet-overlay.show .sheet-box { transform: none; }
+.sheet-handle { display: none; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.modal-header h2 { font-size: 18px; font-weight: 700; }
+.modal-close { flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); cursor: pointer; font-size: 15px; }
+.modal-close:active { background: var(--line); }
+.field-row { margin-bottom: 16px; }
+.field-row label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+.field-hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+.modal-actions .btn-secondary { flex: 1; }
+.modal-actions .btn-primary { flex: 2; }
+
+/* ---------- Hộp xác nhận ---------- */
+.alert-box { width: 100%; max-width: 320px; background: var(--card); border-radius: var(--radius); overflow: hidden; text-align: center; transform: scale(.94); transition: transform .2s ease-out; }
+.alert-overlay.show .alert-box { transform: none; }
+.alert-body { padding: 20px 18px 16px; }
+.alert-body h2 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+.alert-body p { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.alert-actions { display: flex; border-top: 1px solid var(--line); }
+.alert-btn { flex: 1; padding: 14px 8px; background: none; border: 0; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--green-dark); min-height: 52px; }
+.alert-btn + .alert-btn { border-left: 1px solid var(--line); }
+.alert-btn:active { background: var(--bg); }
+.alert-btn-destructive { color: var(--red); }
+
+/* ---------- Toast ---------- */
+#toast {
+  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 200;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 500;
+  padding: 12px 18px; border-radius: 12px; max-width: calc(100% - 32px); text-align: center;
+  transition: opacity .2s, transform .2s;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.toast-success { background: var(--green-dark); }
+#toast.toast-error { background: var(--red); }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ===== Topbar dùng chung (giống index.html) ===== */
+.hub-topbar{background:#0f1a15;color:#fff;border-radius:16px;padding:14px 16px;margin:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:inset 0 3px 0 #00843D;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.4;text-align:left}
+.hub-topbar *{box-sizing:border-box}
+.hub-topbar.hub-sticky{position:sticky;top:max(8px,env(safe-area-inset-top,0px));z-index:60}
+.hub-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.hub-logo{display:block;flex-shrink:0;line-height:0;border-radius:12px}
+.hub-logo img{width:48px;height:48px;border-radius:12px;background:#fff;padding:2px;object-fit:cover;display:block}
+.hub-logo:active{opacity:.8}
+.hub-brand h1{margin:0;font-family:inherit;font-size:17px;font-weight:700;letter-spacing:0;color:#fff}
+.hub-brand h1 .sep{color:#EE2E24}
+.hub-brand h1 .accent{color:#34d399}
+.hub-brand p{margin:2px 0 0;color:#a1a1aa;font-size:12px}
+.hub-actions{display:flex;gap:8px;flex-shrink:0}
+.hub-btn{border:0;border-radius:10px;padding:9px 14px;min-height:40px;font:inherit;font-weight:600;color:#d1fae5;background:rgba(255,255,255,.14);cursor:pointer;touch-action:manipulation}
+.hub-btn:active{opacity:.8}
+@media print{.hub-topbar{display:none!important}}
+@media screen and (max-width:767px){
+ .hub-topbar{padding:10px 12px;border-radius:14px;margin:10px}
+ .hub-logo img{width:40px;height:40px}
+ .hub-brand h1{font-size:14px;line-height:1.25}
+ .hub-brand h1 .sep{display:none}
+ .hub-brand h1 .accent{display:block;font-size:12px}
+ .hub-brand p{display:none}
+ .hub-btn .lbl{display:none}
+ .hub-btn{min-height:44px}
+}
+/* Sửa vỡ khung: header co giãn theo bề rộng khung thật (.app tối đa 480px), không phụ thuộc bề rộng cửa sổ */
+.hub-topbar{container-type:inline-size;flex-wrap:wrap;row-gap:10px}
+.hub-brand{flex:1 1 220px}
+.hub-brand h1{overflow-wrap:anywhere}
+.hub-actions{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+@container (max-width:600px){
+ .hub-logo img{width:40px;height:40px}
+ .hub-brand h1{font-size:14px;line-height:1.25}
+ .hub-brand h1 .sep{display:none}
+ .hub-brand h1 .accent{display:block;font-size:12px}
+ .hub-brand p{display:none}
+ .hub-btn .lbl{display:none}
+ .hub-btn{min-height:44px;min-width:44px;padding:9px 12px}
+}
+
+.tagngay-row{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink)}
+.tagngay-row input{width:20px;height:20px;accent-color:var(--green);flex:none;margin:0}
+.tagngay-row small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+/* ===== Đồng bộ giao diện với index.html (bảng màu + chế độ tối) ===== */
+:root{--green:#00843D;--green-dark:#006c31;--green-soft:#e6f4ec;--red:#EE2E24;--ink:#1f2a24;--muted:#66756d;--line:#dbe3de;--bg:#eef2f0;--card:#ffffff}
+.dark{--green-soft:#173326;--red-soft:#3a1b19;--ink:#e8efeb;--muted:#93a39a;--line:#2a342f;--bg:#0e1311;--card:#171d1a;color-scheme:dark}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.app{padding-top:0}
+.dark input,.dark select{background:#1f2723!important;color:var(--ink);border-color:#2a342f!important}
+.dark .btn-ghost,.dark .btn-secondary{background:#1f2723;color:var(--ink);border-color:#2a342f}
+.dark .sg-box,.dark .suggest,.dark .sg-list,.dark .sg-item{background:#171d1a;color:var(--ink);border-color:#2a342f}
+.dark .sg-item:hover,.dark .sg-item.active,.dark .sg-item:active{background:#1f2723}
+.dark .sg-more,.dark .import-box,.dark .policy.none{background:#1f2723;color:var(--muted);border-color:#2a342f}
+.dark .policy.info{background:#3a2a14;border-color:#5a4220}
+.dark .policy.cond{background:#173326;border-color:#24543a}
+.dark .history-item,.dark .badge,.dark .seg,.dark .icon-btn{background:#1f2723;color:var(--ink);border-color:#2a342f}
+.dark .badge-store{background:#173326;color:#34d399}
+.dark .badge-cat,.dark .badge-missing{background:#3a2a14;color:#ffb27a;border-color:#5a4220}
+.dark .progress.info{background:#241f45;color:#c6bdfb}
+.dark .progress.success{background:#173326;color:#34d399}
+.dark .barcode-box,.dark .barcode-container{background:#fff}
+
+/* ===== Tích hợp: màn hình chọn + Hạn sử dụng nguyên vật liệu ===== */
+.v-hide{display:none!important}
+.app.wide{max-width:1100px}
+.hub-home{display:grid;gap:14px;padding-top:6px}
+.hub-card{display:flex;align-items:center;gap:16px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 18px;color:var(--ink);cursor:pointer;font:inherit;touch-action:manipulation;box-shadow:0 1px 2px rgba(20,32,28,.04)}
+.hub-card:active{background:var(--bg)}
+@media (hover:hover){.hub-card:hover{border-color:var(--green)}}
+.hub-card .ico{font-size:38px;line-height:1;flex:none}
+.hub-card .tt{display:block;font-size:18px;font-weight:700}
+.hub-card .dd{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+#vHsd{--hsd:#fff4e5;--hsd-t:#9a4a00;--g2:#006c31}
+#vHsd .seg{margin-bottom:10px}
+#vHsd .sum{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;font-weight:700;font-size:13px}
+#vHsd .chip{border-radius:999px;padding:5px 12px;background:var(--card);border:1px solid var(--line)}
+#vHsd .dash{color:var(--muted)}
+#vHsd .empty{text-align:center;color:var(--muted);padding:28px 10px;font-weight:600;white-space:normal}
+#vHsd .empty.err{color:var(--red)}
+#vHsd .hsd-note{font-size:12px;color:var(--muted);font-weight:600;margin:8px 0 0}
+
+/* ===== Hạn sử dụng NVL – giao diện mới theo bảng màu 7-Eleven (xanh / cam / đỏ) ===== */
+#vHsd{--o:#F58220;--o2:#e2671a;--p1-bg:#e3f5ea;--p1-t:#006c31;--p2-bg:#fff0df;--p2-t:#b84a00;--zebra:#f6faf8;--hover:#fff6ec;--shadow:0 6px 22px rgba(0,84,40,.10)}
+.dark #vHsd{--p1-bg:#16402b;--p1-t:#5eead4;--p2-bg:#3d2a12;--p2-t:#fdba74;--zebra:#1b2320;--hover:#2a2218;--shadow:0 6px 22px rgba(0,0,0,.35)}
+#vHsd>.card{position:relative;overflow:hidden;padding-top:22px;border-radius:20px;box-shadow:var(--shadow)}
+#vHsd>.card::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#00843D 0 40%,#EE2E24 40% 62%,#F58220 62% 100%)}
+#vHsd .seg{padding:5px;gap:6px;border-radius:999px;border:0;background:var(--bg)}
+#vHsd .seg-btn{border-radius:999px;height:44px;font-weight:700}
+#vHsd .seg-btn.active{background:linear-gradient(135deg,#00843D,#00a651);box-shadow:0 4px 12px rgba(0,132,61,.35)}
+#vHsd .seg-btn[data-k="drink"].active{background:linear-gradient(135deg,#F58220,#EE2E24);box-shadow:0 4px 12px rgba(238,46,36,.3)}
+#vHsd input[type="text"]{border-radius:999px;border-color:transparent;background:var(--bg)!important;padding-left:44px}
+#vHsd input[type="text"]:focus{border-color:var(--green);background:var(--card)!important}
+#vHsd .search-wrap svg{left:16px}
+#vHsd #hsdReload{width:52px;padding:0;border-radius:50%;background:linear-gradient(135deg,#F58220,#e2671a);box-shadow:0 4px 12px rgba(245,130,32,.4);font-size:22px}
+#vHsd .sum{margin:14px 2px}
+#vHsd .chip{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--p2-bg);color:var(--p2-t)}
+#vHsd .chip:first-child{background:linear-gradient(135deg,#00843D,#00a651);color:#fff}
+#vHsd .hsd-note{display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:12px;background:var(--p2-bg);color:var(--p2-t);margin:12px 2px 0}
+#vHsd .hsd-note::before{content:"ⓘ";font-weight:800}
+/* ===== Hạn sử dụng NVL – dạng thẻ (giống thẻ barcode) ===== */
+#vHsd .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+#vHsd .hcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:0 1px 2px rgba(20,32,28,.04);display:flex;flex-direction:column;gap:10px}
+#vHsd .hname{font-weight:700;font-size:16px;line-height:1.3;color:var(--ink)}
+#vHsd .hsec{border-radius:12px;padding:10px 12px;border:1px solid transparent}
+#vHsd .hsec.s1{background:var(--p1-bg);border-color:rgba(0,132,61,.16)}
+#vHsd .hsec.s2{background:var(--p2-bg);border-color:rgba(245,130,32,.22)}
+#vHsd .hlabel{font-size:12px;font-weight:700;letter-spacing:.2px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+#vHsd .hlabel::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+#vHsd .s1 .hlabel{color:var(--p1-t)}
+#vHsd .s2 .hlabel{color:var(--p2-t)}
+#vHsd .hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:13px;padding:3px 0}
+#vHsd .hrow .hk{color:var(--muted);flex:none}
+#vHsd .hrow .hv{text-align:right;font-weight:600;min-width:0;overflow-wrap:anywhere}
+#vHsd .hrow b{display:inline-block;border-radius:999px;padding:3px 12px;font-weight:800;font-size:12.5px;background:var(--card)}
+#vHsd .s1 .hrow b{color:var(--p1-t)}
+#vHsd .s2 .hrow b{color:var(--p2-t)}
+#vHsd .hnote{font-size:12.5px;line-height:1.45;color:var(--muted);background:var(--bg);border-radius:10px;padding:8px 11px;overflow-wrap:anywhere}
+#vHsd .hnote b{color:var(--ink);font-weight:600}
+#vHsd .dash{color:var(--muted)}
+#vHsd .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:28px 10px;font-weight:600}
+#vHsd .empty.err{color:var(--red)}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <header class="hub-topbar hub-sticky">
+  <div class="hub-brand">
+    <a class="hub-logo" href="index.html" aria-label="Về trang chủ" title="Về trang chủ"><span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#00843D;font-size:20px;line-height:1;flex-shrink:0">🏠</span></a>
+    <div><h1>Hệ thống nội bộ cửa hàng <span class="sep">|</span> <span class="accent" id="hubAccent">Tag in</span></h1><p id="hubSub">Chọn chức năng để bắt đầu</p></div>
+  </div>
+  <div class="hub-actions"><button type="button" id="hubHomeBtn" class="hub-btn v-hide" aria-label="Về màn hình chọn chức năng" title="Chọn chức năng">🏠<span class="lbl"> Chức năng</span></button><button type="button" class="hub-btn bc-only v-hide" onclick="promptStore()" title="Đổi cửa hàng" aria-label="Đổi cửa hàng">🏪<span class="lbl"> Cửa hàng</span></button><button class="hub-btn icon-btn bc-only v-hide" style="width:42px;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.14);border:0;color:#d1fae5" onclick="loadData()" title="Làm mới dữ liệu" aria-label="Làm mới dữ liệu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button><button class="hub-btn icon-btn bc-only v-hide" style="width:42px;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.14);border:0;color:#d1fae5" onclick="confirmDedupe()" title="Chuẩn hoá &amp; gộp món trùng" aria-label="Chuẩn hoá và gộp món trùng">🧹</button><button type="button" id="hubThemeBtn" class="hub-btn" aria-label="Đổi chế độ sáng/tối">🌙<span class="lbl"> Chế độ tối</span></button></div>
+</header>
+
+<script>
+(function(){
+  var b=document.getElementById('hubThemeBtn'); if(!b) return;
+  function sync(){var d=document.documentElement.classList.contains('dark');b.innerHTML=(d?'\u2600\uFE0F':'\uD83C\uDF19')+'<span class="lbl"> '+(d?'Chế độ sáng':'Chế độ tối')+'</span>';}
+  b.addEventListener('click',function(){var d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('theme',d?'dark':'light');}catch(e){}sync();});
+  sync();
+})();
+</script>
+
+
+  <main class="main v-hide" id="vBarcode">
+    <section class="card">
+      <div class="toolbar-row">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="text" id="searchBox" placeholder="Tìm theo tên món hoặc barcode..." autocomplete="off" oninput="updateView()">
+        </div>
+      </div>
+      <div class="toolbar-row">
+        <select id="categoryFilter" class="sort-select" onchange="updateView()" aria-label="Lọc theo loại">
+          <option value="all">Tất cả loại</option>
+          <option value="FoodsAmbient">🍱 Foods Ambient</option>
+          <option value="FoodsSteam">♨️ Foods Steam</option>
+          <option value="Drinks">🥤 Drinks</option>
+          <option value="Khac">📦 Khác</option>
+          <option value="TagNgay">🗓️ Tag Ngày</option>
+        </select>
+      </div>
+      <button id="btnPrint" class="btn btn-print" onclick="generatePDF_A4()">🖨️ Xuất bản in giấy A4 (mở bao bì 6h sáng mai)</button>
+    </section>
+
+    <div id="loadingText" class="loading">Đang tải dữ liệu hệ thống...</div>
+    <div id="emptyHint" class="empty-hint">Không có sản phẩm nào phù hợp.</div>
+
+    <div class="list-meta" id="listMeta" style="display:none;">
+      <span id="listCount">0 sản phẩm</span>
+      <span id="missingInfo"></span>
+    </div>
+
+    <div id="itemList"></div>
+  </main>
+
+  <main class="main hub-home" id="vHome">
+    <button type="button" class="hub-card" id="goBarcode"><span class="ico">🏷️</span><span><span class="tt">Barcode tag in</span><span class="dd">Tra cứu barcode, quản lý &amp; xuất tem A4</span></span></button>
+    <button type="button" class="hub-card" id="goHsd"><span class="ico">📅</span><span><span class="tt">Hạn sử dụng nguyên vật liệu</span><span class="dd">Tra cứu hạn sử dụng nguyên vật liệu Food và Drink</span></span></button>
+  </main>
+
+  <main class="main v-hide" id="vHsd">
+    <section class="card">
+      <div class="seg" id="hsdSeg" role="radiogroup" aria-label="Chọn loại">
+        <button type="button" class="seg-btn active" data-k="food" role="radio" aria-checked="true">🍱 Food</button>
+        <button type="button" class="seg-btn" data-k="drink" role="radio" aria-checked="false">🥤 Drink</button>
+      </div>
+      <div class="toolbar-row">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="text" id="hsdSearch" placeholder="Tìm nguyên liệu, sản phẩm, ghi chú..." autocomplete="off">
+        </div>
+        <button type="button" class="btn btn-primary" id="hsdReload" style="padding:0 16px" aria-label="Tải lại" title="Tải lại">↻</button>
+      </div>
+    </section>
+    <div class="sum" id="hsdSum"></div>
+    <div class="hgrid" id="hsdList"></div>
+    <p class="hsd-note">Sản phẩm có trạng thái Suspended không được hiển thị.</p>
+  </main>
+
+</div>
+
+<button class="fab v-hide" id="fabAdd" onclick="openAddModal()" title="Thêm sản phẩm mới" aria-label="Thêm sản phẩm mới">+</button>
+
+<!-- Thêm / sửa -->
+<div id="modalOverlay" class="sheet-overlay">
+  <div class="sheet-box" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <div class="modal-header">
+      <h2 id="modalTitle">Thêm sản phẩm</h2>
+      <button class="modal-close" onclick="closeModal()" aria-label="Đóng">✕</button>
+    </div>
+    <form id="itemForm" onsubmit="submitItemForm(event)">
+      <div class="field-row">
+        <label for="fieldTenMon">Tên món</label>
+        <input type="text" id="fieldTenMon" required placeholder="VD: Cơm gà xối mỡ">
+      </div>
+      <div class="field-row">
+        <label>Loại sản phẩm</label>
+        <div class="seg" id="categorySeg" role="radiogroup" aria-label="Loại sản phẩm">
+          <button type="button" class="seg-btn" data-cat="FoodsAmbient" role="radio">🍱 Foods Ambient</button>
+          <button type="button" class="seg-btn" data-cat="FoodsSteam" role="radio">♨️ Foods Steam</button>
+          <button type="button" class="seg-btn" data-cat="Drinks" role="radio">🥤 Drinks</button>
+          <button type="button" class="seg-btn" data-cat="Khac" role="radio">📦 Khác</button>
+        </div>
+        <div class="field-hint">Chọn Drinks sẽ tự đặt ngày sản xuất là hôm nay.</div>
+        <label class="tagngay-row" for="fieldTagNgay">
+          <input type="checkbox" id="fieldTagNgay">
+          <span>🗓️ Tag Ngày <small>(ẩn trên tem, chỉ dùng để lọc – không đổi loại ở trên)</small></span>
+        </label>
+      </div>
+      <div class="field-row">
+        <label for="fieldBarcode">Barcode</label>
+        <input type="text" id="fieldBarcode" inputmode="numeric" placeholder="VD: 8938512345678">
+      </div>
+      <div class="field-row">
+        <label for="fieldNhietDo">Điều kiện bảo quản</label>
+        <select id="fieldNhietDo">
+          <option value="Ambient">Ambient (nhiệt độ thường)</option>
+          <option value="Chiller">Chiller (mát)</option>
+          <option value="Freezer">Freezer (đông lạnh)</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label for="fieldHanSuDung">Hạn sử dụng (giờ)</label>
+        <input type="number" id="fieldHanSuDung" min="1" step="1" inputmode="numeric" placeholder="VD: 24">
+        <div class="field-hint">Nhập số giờ. 1 ngày = 24 giờ, 3 ngày = 72 giờ.</div>
+      </div>
+      <div class="field-row">
+        <label for="fieldNgaySanXuat" id="nsxLabel">Ngày sản xuất</label>
+        <input type="date" id="fieldNgaySanXuat">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Huỷ</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">💾 Lưu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Chọn cửa hàng -->
+<div id="storeOverlay" class="sheet-overlay" data-lock="1">
+  <div class="sheet-box" role="dialog" aria-modal="true">
+    <div class="modal-header"><h2>🏪 Chọn cửa hàng</h2></div>
+    <form id="storeForm" onsubmit="submitStore(event)">
+      <div class="field-row">
+        <label for="storeInput">Số cửa hàng</label>
+        <input type="text" id="storeInput" autocomplete="off" maxlength="20" placeholder="VD: 1167">
+        <div class="field-hint">Nhập số cửa hàng mới để tạo trang riêng. Barcode dùng chung; chỉ ngày sản xuất của Foods Ambient / Foods Steam khác nhau theo từng cửa hàng.</div>
+      </div>
+      <div class="item-meta" id="storeChips" style="margin-top:0;margin-bottom:6px"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="cancelStore()">Huỷ</button>
+        <button type="submit" class="btn btn-primary" id="storeOkBtn">Vào</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Hộp xác nhận dùng chung -->
+<div id="confirmOverlay" class="alert-overlay">
+  <div class="alert-box">
+    <div class="alert-body">
+      <h2 id="confirmTitle">Xác nhận</h2>
+      <p id="confirmMessage"></p>
+    </div>
+    <div class="alert-actions">
+      <button class="alert-btn" onclick="closeOverlay('confirmOverlay')">Huỷ</button>
+      <button class="alert-btn alert-btn-destructive" id="confirmOkBtn">Đồng ý</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+    const apiURL = "https://script.google.com/macros/s/AKfycbz2bd0K1BrwnkAaakW2Prhs4NiiMkYByKNjgKRUMCVsV7yR8zwqyXb0pnJb1-HskSkTsA/exec";
+    let allData = [];
+    let currentFilteredData = [];
+    let cachedFontBase64 = null;
+    let editingItem = null;      // null = thêm mới; object = đang sửa
+    let confirmAction = null;
+    let currentCategory = 'FoodsAmbient';
+    const CAT_LABEL = { FoodsAmbient: '🍱 Foods Ambient', FoodsSteam: '♨️ Foods Steam', Drinks: '🥤 Drinks', Khac: '📦 Khác' };
+
+    function setCategory(cat, applyDefaultDate) {
+        currentCategory = cat;
+        const nl = document.getElementById('nsxLabel');
+        if (nl) nl.textContent = isFoodCat(cat) ? 'Ngày sản xuất (cửa hàng ' + (currentStore || '?') + ')' : 'Ngày sản xuất';
+        document.querySelectorAll('#categorySeg .seg-btn').forEach(b => {
+            const on = b.dataset.cat === cat;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+        // Drinks -> ngày sản xuất mặc định là hôm nay; Foods/Khác giữ nguyên
+        if (applyDefaultDate && cat === 'Drinks') {
+            document.getElementById('fieldNgaySanXuat').value = localISO(new Date());
+        }
+    }
+
+    window.onload = function () {
+        document.querySelectorAll('#categorySeg .seg-btn').forEach(b => {
+            b.onclick = () => setCategory(b.dataset.cat, true);
+        });
+        document.getElementById('confirmOkBtn').onclick = () => { if (confirmAction) confirmAction(); };
+        document.querySelectorAll('.sheet-overlay, .alert-overlay').forEach(ov => {
+            ov.addEventListener('click', e => { if (e.target === ov && !ov.dataset.lock) closeOverlay(ov.id); });
+        });
+        loadData();
+    };
+
+    // ---------- CHUẨN HOÁ DỮ LIỆU (dự phòng nếu backend trả dữ liệu cũ) ----------
+    function toStorage(v) {
+        const t = String(v || '').toLowerCase().trim();
+        if (!t) return 'Ambient';
+        if (t.includes('freezer') || t.includes('đông')) return 'Freezer';
+        if (t.includes('chiller') || t.includes('mát') || t.includes('lạnh')) return 'Chiller';
+        return 'Ambient';
+    }
+    function toHours(v) {
+        if (v === '' || v === null || v === undefined) return '';
+        if (typeof v === 'number') return v > 0 ? v : '';
+        const t = String(v).toLowerCase().trim();
+        const m = t.match(/\d+(?:[.,]\d+)?/);
+        if (!m) return '';
+        const n = parseFloat(m[0].replace(',', '.'));
+        if (!(n > 0)) return '';
+        return (t.includes('ngày') || t.includes('day')) ? n * 24 : n;
+    }
+    // Trả về yyyy-MM-dd (đúng định dạng của <input type="date">)
+    function toDateInput(v) {
+        if (!v) return '';
+        const s = String(v).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const dmy = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+        const d = new Date(s);               // dạng ISO có giờ, VD 2026-11-24T17:00:00.000Z
+        if (isNaN(d.getTime())) return '';
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function localISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    function formatDateVN(iso) { return iso ? iso.split('-').reverse().join('/') : ''; }
+    function nameKey(s) {
+        return String(s || '').toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+    function toCategory(v) {
+        const t = String(v || '').toLowerCase().trim();
+        if (t.startsWith('food')) return t.indexOf('steam') > -1 ? 'FoodsSteam' : 'FoodsAmbient';
+        if (t.startsWith('drink')) return 'Drinks';
+        return 'Khac';
+    }
+    // ---------- CỬA HÀNG ----------
+    let currentStore = null;
+    let storeList = [];
+    function isFoodCat(c) { return c === 'FoodsAmbient' || c === 'FoodsSteam'; }
+    function cleanStore(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20); }
+    function storeDates(raw) {
+        const o = {};
+        Object.keys(raw).forEach(k => { if (k.indexOf('NSX_') === 0) o[k.slice(4).toUpperCase()] = toDateInput(raw[k]); });
+        return o;
+    }
+    function collectStores(rows) {
+        const s = new Set();
+        rows.forEach(r => Object.keys(r).forEach(k => { if (k.indexOf('NSX_') === 0) s.add(k.slice(4).toUpperCase()); }));
+        return Array.from(s).sort();
+    }
+    // Ngày sản xuất hiển thị: Foods theo cửa hàng hiện tại, còn lại dùng chung
+    function nsxOf(item) {
+        return isFoodCat(item.PhanLoai) ? ((item.NSXStore || {})[currentStore] || '') : (item.NSXGlobal || '');
+    }
+    function renderStoreChips() {
+        const box = document.getElementById('storeChips');
+        if (!box) return;
+        box.innerHTML = '';
+        (HubAuth.isAdmin() ? storeList : []).forEach(s => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'badge badge-store';
+            b.style.cssText = 'cursor:pointer;font-size:14px;padding:8px 14px';
+            b.textContent = '🏪 ' + s;
+            b.onclick = () => { document.getElementById('storeInput').value = s; };
+            box.appendChild(b);
+        });
+    }
+    function updateStoreLabel() {
+        const vb = document.getElementById('vBarcode');
+        if (vb && !vb.classList.contains('v-hide') && currentStore) {
+            document.getElementById('hubAccent').textContent = 'Barcode tag in · CH ' + currentStore;
+        }
+    }
+    function promptStore() {
+        if (!HubAuth.isAdmin()) {   // cửa hàng thường: tự vào đúng cửa hàng đã đăng nhập, không hỏi
+            if (currentStore !== HubAuth.store()) (async () => {
+                if (!storeList.length) { try { await loadData(); } catch (e) {} }
+                document.getElementById('storeInput').value = HubAuth.store();
+                submitStore({ preventDefault() {} });
+            })();
+            return;
+        }
+        const inp = document.getElementById('storeInput');
+        let last = '';
+        try { last = localStorage.getItem('tagStore') || ''; } catch (e) {}
+        inp.value = currentStore || last;
+        renderStoreChips();
+        openOverlay('storeOverlay');
+        setTimeout(() => { inp.focus(); inp.select(); }, 250);
+    }
+    function cancelStore() {
+        closeOverlay('storeOverlay');
+        if (!currentStore) location.hash = '';   // chưa chọn cửa hàng -> về màn hình chọn chức năng
+    }
+    async function submitStore(e) {
+        e.preventDefault();
+        const s = HubAuth.isAdmin() ? cleanStore(document.getElementById('storeInput').value) : HubAuth.store();
+        if (!s) { showToast('⚠️ Vui lòng nhập số cửa hàng', 'error'); return; }
+        const btn = document.getElementById('storeOkBtn');
+        btn.disabled = true;
+        try {
+            let created = false;
+            if (!storeList.includes(s)) {
+                await postToAPI({ action: 'addStore', store: s });
+                created = true;
+            }
+            currentStore = s;
+            try { localStorage.setItem('tagStore', s); } catch (err) {}
+            closeOverlay('storeOverlay');
+            if (created) showToast('✅ Đã tạo trang mới cho cửa hàng ' + s, 'success');
+            await loadData();
+            updateStoreLabel();
+        } catch (err) {
+            showToast('⚠️ Lỗi: ' + err.message, 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function normalizeItem(raw) {
+        return {
+            _row: raw._row,
+            PhanLoai: toCategory(raw.PhanLoai),
+            TenMon: String(raw.TenMon || '').replace(/\s+/g, ' ').trim(),
+            Barcode: String(raw.Barcode === undefined || raw.Barcode === null ? '' : raw.Barcode).replace(/\s+/g, ''),
+            NhietDo: toStorage(raw.NhietDo),
+            HanSuDung: toHours(raw.HanSuDung),
+            NSXGlobal: toDateInput(raw.NgaySanXuat),   // dùng chung (Drinks / Khác)
+            NSXStore: storeDates(raw),                  // riêng từng cửa hàng (Foods)
+            TagNgay: toBool(raw.TagNgay)
+        };
+    }
+    function toBool(v) {
+        if (v === true || v === 1) return true;
+        return ['có', 'co', '1', 'true', 'x', 'yes', 'y'].includes(String(v === undefined || v === null ? '' : v).toLowerCase().trim());
+    }
+
+    // ---------- TẢI DỮ LIỆU ----------
+    async function loadData() {
+        document.getElementById('loadingText').style.display = 'block';
+        document.getElementById('loadingText').innerText = 'Đang tải dữ liệu hệ thống...';
+        document.getElementById('itemList').style.display = 'none';
+        document.getElementById('emptyHint').style.display = 'none';
+        document.getElementById('listMeta').style.display = 'none';
+        document.getElementById('btnPrint').style.display = 'none';
+        try {
+            const response = await HubAuth.fetch(apiURL);
+            const data = await response.json();
+            if (!Array.isArray(data)) throw new Error('Dữ liệu không hợp lệ');
+            allData = data.map(normalizeItem).filter(i => i.TenMon);
+            storeList = collectStores(data);
+            if (currentStore && !storeList.includes(currentStore)) storeList.push(currentStore);
+            renderStoreChips();
+            document.getElementById('loadingText').style.display = 'none';
+            updateView();
+        } catch (error) {
+            console.error('Lỗi kết nối:', error);
+            document.getElementById('loadingText').innerText = 'Lỗi kết nối database!';
+        }
+    }
+
+    // ---------- LỌC + SẮP XẾP + RENDER ----------
+    const CAT_ORDER = { FoodsAmbient: 0, FoodsSteam: 1, Drinks: 2, Khac: 3 };
+    function sortItems(list, mode) {
+        const arr = list.slice();
+        const bySheet = (x, y) => x._row - y._row;
+        const hsd = i => (Number(i.HanSuDung) > 0 ? Number(i.HanSuDung) : Infinity);
+        if (mode === 'date') {
+            // Tag Ngày lên trước, trong mỗi nhóm xếp theo hạn sử dụng tăng dần (món chưa có HSD nằm cuối)
+            arr.sort((x, y) => (Number(!!y.TagNgay) - Number(!!x.TagNgay)) || (hsd(x) === hsd(y) ? 0 : hsd(x) < hsd(y) ? -1 : 1) || bySheet(x, y));
+        } else {
+            arr.sort((x, y) => ((CAT_ORDER[x.PhanLoai] ?? 9) - (CAT_ORDER[y.PhanLoai] ?? 9)) || bySheet(x, y));
+        }
+        return arr;
+    }
+
+    function updateView() {
+        const q = document.getElementById('searchBox').value.trim().toLowerCase();
+        const qKey = nameKey(q);
+        const cat = document.getElementById('categoryFilter').value;
+        let filtered = cat === 'all' ? allData : cat === 'TagNgay' ? allData.filter(i => i.TagNgay) : allData.filter(i => i.PhanLoai === cat);
+        if (q) {
+            filtered = filtered.filter(i =>
+                i.TenMon.toLowerCase().includes(q) || (qKey && nameKey(i.TenMon).includes(qKey)) || i.Barcode.includes(q));
+        }
+        currentFilteredData = sortItems(filtered, cat === 'TagNgay' ? 'date' : 'category');
+
+        const btnPrint = document.getElementById('btnPrint');
+        const itemList = document.getElementById('itemList');
+        const emptyHint = document.getElementById('emptyHint');
+        const listMeta = document.getElementById('listMeta');
+
+        if (currentFilteredData.length === 0) {
+            itemList.style.display = 'none'; btnPrint.style.display = 'none'; listMeta.style.display = 'none';
+            emptyHint.style.display = 'block';
+            emptyHint.innerText = allData.length ? 'Không có sản phẩm nào phù hợp.' : 'Chưa có sản phẩm nào. Bấm + để thêm.';
+            return;
+        }
+        emptyHint.style.display = 'none';
+        btnPrint.style.display = 'block';
+        listMeta.style.display = 'flex';
+        document.getElementById('listCount').innerText = `${currentFilteredData.length} sản phẩm`;
+        const missing = currentFilteredData.filter(i => !i.Barcode).length;
+        document.getElementById('missingInfo').innerHTML = missing ? `<span style="color:#b3241f">${missing} món thiếu barcode</span>` : '';
+        renderList();
+    }
+
+    function renderList() {
+        const itemList = document.getElementById('itemList');
+        itemList.innerHTML = '';
+        itemList.style.display = 'flex';
+
+        currentFilteredData.forEach((item, index) => {
+            const card = document.createElement('div');
+            card.className = 'item-card';
+            card.innerHTML = `
+                <div class="item-card-header">
+                    <div class="food-name">${escapeHtml(item.TenMon)}</div>
+                    <div class="item-actions">
+                        <button class="pill-btn pill-edit" data-idx="${index}">✏️ Sửa</button>
+                        <button class="pill-btn pill-delete" data-idx="${index}">🗑️ Xoá</button>
+                    </div>
+                </div>
+                <div class="barcode-container">
+                    ${item.Barcode ? `<svg id="barcode-${index}" class="barcode-img"></svg>` : '<span class="no-barcode">Chưa có barcode</span>'}
+                </div>
+                <div class="item-meta">
+                    <span class="badge badge-cat">${CAT_LABEL[item.PhanLoai] || CAT_LABEL.Khac}</span>
+                    <span class="badge badge-store">❄️ ${escapeHtml(item.NhietDo)}</span>
+                    ${item.HanSuDung ? `<span class="badge badge-expiry">⏱ HSD ${item.HanSuDung} giờ</span>` : '<span class="badge badge-missing">Chưa có HSD</span>'}
+                    ${nsxOf(item) ? `<span class="badge">📅 NSX ${formatDateVN(nsxOf(item))}</span>` : '<span class="badge badge-missing">Chưa có NSX</span>'}
+                </div>`;
+            itemList.appendChild(card);
+        });
+
+        itemList.querySelectorAll('.pill-edit').forEach(b => b.onclick = () => openEditModal(currentFilteredData[b.dataset.idx]));
+        itemList.querySelectorAll('.pill-delete').forEach(b => b.onclick = () => confirmDelete(currentFilteredData[b.dataset.idx]));
+
+        currentFilteredData.forEach((item, index) => {
+            if (!item.Barcode) return;
+            try {
+                JsBarcode(`#barcode-${index}`, item.Barcode, { format: 'CODE128', lineColor: '#000', width: 1.5, height: 45, displayValue: true });
+            } catch (err) { console.error('Lỗi tạo mã vạch:', item.TenMon, err); }
+        });
+    }
+
+    function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    // ---------- THÊM / SỬA ----------
+    function openAddModal() {
+        editingItem = null;
+        document.getElementById('modalTitle').innerText = 'Thêm sản phẩm mới';
+        document.getElementById('itemForm').reset();
+        document.getElementById('fieldNhietDo').value = 'Ambient';
+        document.getElementById('fieldNgaySanXuat').value = localISO(new Date());
+        setCategory('FoodsAmbient', false);
+        document.getElementById('fieldTagNgay').checked = false;
+        openOverlay('modalOverlay');
+    }
+
+    function openEditModal(item) {
+        editingItem = item;
+        document.getElementById('modalTitle').innerText = 'Chỉnh sửa sản phẩm';
+        document.getElementById('fieldTenMon').value = item.TenMon;
+        document.getElementById('fieldBarcode').value = item.Barcode;
+        document.getElementById('fieldNhietDo').value = item.NhietDo;
+        document.getElementById('fieldHanSuDung').value = item.HanSuDung;
+        document.getElementById('fieldNgaySanXuat').value = nsxOf(item);
+        setCategory(item.PhanLoai, false);
+        document.getElementById('fieldTagNgay').checked = !!item.TagNgay;
+        openOverlay('modalOverlay');
+    }
+
+    function closeModal() { closeOverlay('modalOverlay'); }
+
+    async function submitItemForm(e) {
+        e.preventDefault();
+        const item = {
+            TenMon: document.getElementById('fieldTenMon').value.replace(/\s+/g, ' ').trim(),
+            PhanLoai: currentCategory,
+            Barcode: document.getElementById('fieldBarcode').value.replace(/\s+/g, ''),
+            NhietDo: document.getElementById('fieldNhietDo').value,
+            HanSuDung: document.getElementById('fieldHanSuDung').value.trim(),
+            NgaySanXuat: document.getElementById('fieldNgaySanXuat').value,
+            TagNgay: document.getElementById('fieldTagNgay').checked ? 'Có' : ''
+        };
+        if (!item.TenMon) { showToast('⚠️ Vui lòng nhập tên món', 'error'); return; }
+
+        const dup = allData.find(i => i !== editingItem && nameKey(i.TenMon) === nameKey(item.TenMon) && i.Barcode === item.Barcode);
+        if (dup) { showToast('⚠️ Món này (cùng tên và barcode) đã có, hãy sửa món cũ', 'error'); return; }
+
+        const saveBtn = document.getElementById('saveBtn');
+        const originalText = saveBtn.innerText;
+        saveBtn.disabled = true;
+        saveBtn.innerText = '⏳ Đang lưu...';
+        const isEdit = !!editingItem;
+        const payload = isEdit
+            ? { action: 'update', row: editingItem._row, expectTenMon: editingItem.TenMon, item, store: currentStore }
+            : { action: 'add', item, store: currentStore };
+        try {
+            await postToAPI(payload);
+            closeModal();
+            showToast(isEdit ? '✅ Đã cập nhật sản phẩm' : '✅ Đã thêm sản phẩm mới', 'success');
+            await loadData();
+            if (item.TagNgay && !allData.some(i => i.TagNgay && nameKey(i.TenMon) === nameKey(item.TenMon) && i.Barcode === item.Barcode)) {
+                showToast('⚠️ Đã lưu món nhưng máy chủ chưa lưu Tag Ngày – cần thêm cột TagNgay vào Sheet/Script', 'error');
+            }
+        } catch (err) {
+            showToast('⚠️ Lỗi: ' + err.message, 'error');
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerText = originalText;
+        }
+    }
+
+    // ---------- XOÁ ----------
+    function confirmDelete(item) {
+        askConfirm('Xác nhận xoá', `Bạn có chắc muốn xoá "${item.TenMon}" khỏi danh sách?`, 'Xoá', async () => {
+            try {
+                await postToAPI({ action: 'delete', row: item._row, expectTenMon: item.TenMon });
+                closeOverlay('confirmOverlay');
+                showToast('✅ Đã xoá sản phẩm', 'success');
+                await loadData();
+            } catch (err) {
+                closeOverlay('confirmOverlay');
+                showToast('⚠️ Lỗi: ' + err.message, 'error');
+            }
+        });
+    }
+
+    // ---------- GỘP MÓN TRÙNG ----------
+    function confirmDedupe() {
+        askConfirm('Gộp món trùng',
+            'Chuẩn hoá toàn bộ dữ liệu và gộp các món trùng tên + barcode thành 1 dòng. Hệ thống tự tạo bản backup trên Sheet trước khi gộp.',
+            'Gộp ngay', async () => {
+                const btn = document.getElementById('confirmOkBtn');
+                btn.disabled = true; btn.innerText = 'Đang gộp...';
+                try {
+                    const r = await postToAPI({ action: 'dedupe' });
+                    closeOverlay('confirmOverlay');
+                    showToast(`✅ ${r.before} → ${r.after} dòng (gộp ${r.merged}). Backup: ${r.backup}`, 'success');
+                    await loadData();
+                } catch (err) {
+                    closeOverlay('confirmOverlay');
+                    showToast('⚠️ Lỗi: ' + err.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+    }
+
+    function askConfirm(title, message, okLabel, onOk) {
+        document.getElementById('confirmTitle').innerText = title;
+        document.getElementById('confirmMessage').innerText = message;
+        const btn = document.getElementById('confirmOkBtn');
+        btn.innerText = okLabel; btn.disabled = false;
+        confirmAction = onOk;
+        openOverlay('confirmOverlay');
+    }
+
+    // ---------- API ----------
+    async function postToAPI(payload) {
+        const res = await HubAuth.fetch(apiURL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Lỗi không xác định từ máy chủ');
+        return data;
+    }
+
+    // ---------- OVERLAY / TOAST ----------
+    function openOverlay(id) {
+        const el = document.getElementById(id);
+        el.classList.add('open');
+        requestAnimationFrame(() => el.classList.add('show'));
+    }
+    function closeOverlay(id) {
+        const el = document.getElementById(id);
+        el.classList.remove('show');
+        setTimeout(() => el.classList.remove('open'), 300);
+    }
+    let toastTimer = null;
+    function showToast(message, type) {
+        const toast = document.getElementById('toast');
+        toast.innerText = message;
+        toast.className = '';
+        toast.classList.add('show', type === 'error' ? 'toast-error' : 'toast-success');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    // ---------- PDF A4 ----------
+    function parseDateTime(date) {
+        const d = String(date.getDate()).padStart(2, '0');
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const y = date.getFullYear();
+        let hours = date.getHours();
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        return { dateStr: `${d}/${m}/${y}`, timeStr: `${String(hours).padStart(2, '0')}:${minutes}`, ampm };
+    }
+
+    function calculateExpiry(openDate, hours) {
+        const h = Number(hours);
+        if (!h || h <= 0) return null;
+        return new Date(openDate.getTime() + h * 60 * 60 * 1000);
+    }
+
+    async function generatePDF_A4() {
+        if (currentFilteredData.length === 0) return;
+        const btnPrint = document.getElementById('btnPrint');
+        const originalBtnText = btnPrint.innerText;
+        btnPrint.innerText = '⏳ Đang đồng bộ cấu hình font chữ...';
+        btnPrint.disabled = true;
+
+        try {
+            if (!cachedFontBase64) {
+                const response = await fetch('https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.66/fonts/Roboto/Roboto-Regular.ttf');
+                if (!response.ok) throw new Error('Không thể kết nối máy chủ font');
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                let binary = '';
+                for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+                cachedFontBase64 = window.btoa(binary);
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            doc.addFileToVFS('Roboto-Regular.ttf', cachedFontBase64);
+            doc.addFont('Roboto-Regular.ttf', 'RobotoCustom', 'normal');
+            doc.addFont('Roboto-Regular.ttf', 'RobotoCustom', 'bold');
+            doc.setFont('RobotoCustom', 'normal');
+
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            tomorrow.setHours(6, 0, 0, 0);
+            const openTimeInfo = parseDateTime(tomorrow);
+
+            const tagWidth = 50, tagHeight = 30, startX = 5, startY = 10, maxCols = 4, maxRows = 9;
+            const tagsPerPage = maxCols * maxRows;
+
+            currentFilteredData.forEach((item, index) => {
+                if (index > 0 && index % tagsPerPage === 0) doc.addPage();
+                const pageIndex = index % tagsPerPage;
+                const x = startX + (pageIndex % maxCols) * tagWidth;
+                const y = startY + Math.floor(pageIndex / maxCols) * tagHeight;
+                const splitX = x + 32;
+
+                doc.setDrawColor(120); doc.setLineWidth(0.3);
+                doc.rect(x, y, tagWidth, tagHeight);
+                doc.line(splitX, y, splitX, y + tagHeight);
+                doc.line(x, y + 9, splitX, y + 9);
+                doc.line(x, y + 19, splitX, y + 19);
+                doc.setTextColor(0, 0, 0);
+
+                doc.setFontSize(5.5); doc.text('SẢN PHẨM:', x + 1.5, y + 3.2);
+                doc.setFontSize(6.5);
+                let name = (item.TenMon || 'SẢN PHẨM').toUpperCase();
+                if (name.length > 22) name = name.substring(0, 20) + '..';
+                doc.text(name, x + 1.5, y + 5.8);
+                doc.setFontSize(5); doc.text('HSD TRÊN BAO BÌ:', x + 1.5, y + 8.2);
+
+                doc.setFontSize(5.2); doc.text('THỜI GIAN: RÃ ĐÔNG/ MỞ BAO BÌ', x + 1.5, y + 12);
+                doc.setFontSize(5);
+                doc.text(`NGÀY: ${openTimeInfo.dateStr}`, x + 1.5, y + 15);
+                doc.text(`GIỜ:  ${openTimeInfo.timeStr}`, x + 1.5, y + 18);
+                doc.rect(splitX - 6.5, y + 13.5, 1.8, 1.8); doc.setFontSize(4.5); doc.text('AM', splitX - 4, y + 15);
+                doc.rect(splitX - 6.5, y + 16.5, 1.8, 1.8); doc.text('PM', splitX - 4, y + 18);
+                doc.setFontSize(5);
+                doc.text('X', splitX - 6.2, openTimeInfo.ampm === 'AM' ? y + 14.9 : y + 17.9);
+
+                doc.setFontSize(5.5); doc.text('THỜI HẠN HỦY', x + 1.5, y + 22.2);
+                const expiryDate = calculateExpiry(tomorrow, item.HanSuDung);
+                doc.setFontSize(5);
+                if (expiryDate) {
+                    const e = parseDateTime(expiryDate);
+                    doc.text(`NGÀY: ${e.dateStr}`, x + 1.5, y + 25.5);
+                    doc.text(`GIỜ:  ${e.timeStr}`, x + 1.5, y + 28.5);
+                    doc.rect(splitX - 6.5, y + 23.8, 1.8, 1.8); doc.setFontSize(4.5); doc.text('AM', splitX - 4, y + 25.3);
+                    doc.rect(splitX - 6.5, y + 26.8, 1.8, 1.8); doc.text('PM', splitX - 4, y + 28.3);
+                    doc.setFontSize(5);
+                    doc.text('X', splitX - 6.2, e.ampm === 'AM' ? y + 25.2 : y + 28.2);
+                } else {
+                    doc.text('NGÀY: ....................', x + 1.5, y + 25.5);
+                    doc.text('GIỜ:  ....................', x + 1.5, y + 28.5);
+                    doc.rect(splitX - 6.5, y + 23.8, 1.8, 1.8); doc.setFontSize(4.5); doc.text('AM', splitX - 4, y + 25.3);
+                    doc.rect(splitX - 6.5, y + 26.8, 1.8, 1.8); doc.text('PM', splitX - 4, y + 28.3);
+                }
+
+                doc.setFontSize(5.5);
+                doc.text('ĐK Bảo', splitX + 2, y + 3.5);
+                doc.text('Quản:', splitX + 2, y + 5.8);
+                doc.setFontSize(4.8);
+                doc.rect(splitX + 2, y + 8.5, 1.8, 1.8); doc.text('Freezer', splitX + 4.8, y + 10);
+                doc.rect(splitX + 2, y + 11.5, 1.8, 1.8); doc.text('Chiller', splitX + 4.8, y + 13);
+                doc.rect(splitX + 2, y + 14.5, 1.8, 1.8); doc.text('Ambient', splitX + 4.8, y + 16);
+                doc.setFontSize(5);
+                const markY = item.NhietDo === 'Freezer' ? 9.9 : item.NhietDo === 'Chiller' ? 12.9 : 15.9;
+                doc.text('X', splitX + 2.2, y + markY);
+
+                doc.setFontSize(5.5); doc.text('Nhân Viên:', splitX + 2, y + 21);
+                doc.setFontSize(6.5); doc.setFont('RobotoCustom', 'bold');
+                doc.text('HUY', splitX + 2, y + 25);
+                doc.setFont('RobotoCustom', 'normal');
+                if (nsxOf(item)) {
+                    doc.setFontSize(4.2);
+                    doc.text(`NSX: ${formatDateVN(nsxOf(item))}`, splitX + 2, y + 28.6);
+                }
+            });
+
+            doc.save('Form_In_A4_CH' + (currentStore || '') + '.pdf');
+        } catch (error) {
+            console.error('Lỗi xuất PDF:', error);
+            alert('Đã xảy ra lỗi khi tạo file PDF. Vui lòng thử lại!');
+        } finally {
+            btnPrint.innerText = originalBtnText;
+            btnPrint.disabled = false;
+        }
+    }
+</script>
+<script>
+/* ===== Tích hợp: điều hướng giữa Barcode tag in và Hạn sử dụng nguyên vật liệu ===== */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var VIEWS = {
+    home:    { el: 'vHome',    acc: 'Tag in',           sub: 'Chọn chức năng để bắt đầu' },
+    barcode: { el: 'vBarcode', acc: 'Barcode tag in',   sub: 'Tra cứu barcode, quản lý & xuất tem A4' },
+    hsd:     { el: 'vHsd',     acc: 'Hạn sử dụng NVL',  sub: 'Tra cứu hạn sử dụng nguyên vật liệu' }
+  };
+  var cur = 'home';
+  function show(k) {
+    if (!VIEWS[k]) k = 'home';
+    cur = k;
+    Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v].el).classList.toggle('v-hide', v !== k); });
+    $('hubAccent').textContent = VIEWS[k].acc;
+    $('hubSub').textContent = VIEWS[k].sub;
+    $('hubHomeBtn').classList.toggle('v-hide', k === 'home');
+    document.querySelectorAll('.bc-only').forEach(function (b) { b.classList.toggle('v-hide', k !== 'barcode'); });
+    var fab = $('fabAdd'); if (fab) fab.classList.toggle('v-hide', k !== 'barcode');
+    document.querySelector('.app').classList.toggle('wide', k === 'hsd');
+    document.title = 'Hệ thống nội bộ cửa hàng | ' + VIEWS[k].acc;
+    if (k === 'hsd') loadHsd();
+    if (k === 'barcode') { updateStoreLabel(); promptStore(); }
+    window.scrollTo(0, 0);
+  }
+  function go(k) { var h = k === 'home' ? '' : '#' + k; if (location.hash !== h && (h || location.hash)) location.hash = h; else show(k); }
+  window.addEventListener('hashchange', function () { show(location.hash.replace('#', '') || 'home'); });
+  $('goBarcode').onclick = function () { go('barcode'); };
+  $('goHsd').onclick = function () { go('hsd'); };
+  $('hubHomeBtn').onclick = function () { go('home'); };
+
+  /* ---------- Hạn sử dụng nguyên vật liệu (Google Sheet dùng chung với app QA & Expired) ---------- */
+  var SHEET_ID = '1dwCkNEQdpw65TM5cZONwQ87uEaCHqUzcMRwP7ji2JFI';
+  var TABS = {
+    food:  { tab: 'Sheet5', sub: 'Food',  g1: 'Sau khi mở bao bì – chưa chế biến', g2: 'Sau khi mở bao bì – đã chế biến' },
+    drink: { tab: 'Sheet6', sub: 'Drink', g1: 'Sau khi mở bao bì / pha chế',       g2: 'Sau khi sơ chế / chiết ly' }
+  };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, ''); };
+  function parseCSV(text) {
+    var rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); }).map(function (r) { return r.map(function (x) { return String(x).trim(); }); });
+  }
+  var GV = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?sheet=';
+  var SHARE_ERR = 'Không đọc được Google Sheet. Hãy mở sheet > Chia sẻ > "Bất kỳ ai có liên kết" (quyền Người xem), và kiểm tra lại SHEET_ID / tên tab.';
+  function loadJsonp(tab) {
+    return new Promise(function (ok, no) {
+      var cb = '__gv' + Date.now() + Math.random().toString(36).slice(2, 6), s = document.createElement('script');
+      var tm = setTimeout(function () { done(); no(new Error(SHARE_ERR)); }, 15000);
+      function done() { clearTimeout(tm); delete window[cb]; s.remove(); }
+      window[cb] = function (r) {
+        done();
+        if (!r || r.status === 'error' || !r.table) return no(new Error(SHARE_ERR));
+        var cell = function (c) { return c ? (c.f != null ? c.f : (c.v == null ? '' : c.v)) : ''; };
+        var head = r.table.cols.map(function (c) { return String(c.label || '').trim(); });
+        var rows = r.table.rows.map(function (x) { return (x.c || []).map(function (c) { return String(cell(c)).trim(); }); });
+        if (head.some(Boolean)) rows.unshift(head);
+        ok(rows.filter(function (x) { return x.some(function (v) { return v !== ''; }); }));
+      };
+      s.onerror = function () { done(); no(new Error(SHARE_ERR)); };
+      s.src = GV + encodeURIComponent(tab) + '&tqx=responseHandler:' + cb + ';out:json';
+      document.head.appendChild(s);
+    });
+  }
+  async function loadTab(tab) {
+    try {
+      var r = await fetch(GV + encodeURIComponent(tab) + '&tqx=out:csv'), t = await r.text();
+      if (r.ok && !/^\s*<(!doctype|html)/i.test(t)) return parseCSV(t);
+    } catch (e) { }
+    return loadJsonp(tab);
+  }
+  /* Tiêu đề 2 tầng: quét vài dòng đầu, xác định cột theo tên (không phụ thuộc thứ tự cột) */
+  function parseHSD(rows) {
+    var top = rows.slice(0, 8), cols = Math.max.apply(null, top.map(function (r) { return r.length; }));
+    function find(fn) { var a = []; for (var c = 0; c < cols; c++) if (top.some(function (r) { return fn(norm(r[c])); })) a.push(c); return a; }
+    var status = find(function (n) { return n.includes('trangthai'); })[0];
+    var note = find(function (n) { return n.includes('ghichu'); })[0];
+    var cond = find(function (n) { return n.includes('dieukienbaoquan'); });
+    var hsd = find(function (n) { return n === 'hsd' || n.endsWith('hsd') || n.includes('hansudung'); });
+    var name = find(function (n) { return n.includes('tennguyenlieu') || n.includes('tensanpham') || n.startsWith('ten'); })[0];
+    if (status == null || name == null || cond.length < 2 || hsd.length < 2) throw new Error('Không nhận ra các cột (Tên, Trạng thái, Điều kiện bảo quản, HSD, Ghi chú) trong tab này. Kiểm tra lại tên tab và dòng tiêu đề.');
+    var start = 0; for (; start < rows.length; start++) if (/^(activ|suspend|inactiv)/.test(norm(rows[start][status]))) break;
+    var g = function (r, c) { return c == null ? '' : (r[c] || ''); };
+    return rows.slice(start).map(function (r) { return { name: g(r, name), st: norm(g(r, status)), c1: g(r, cond[0]), h1: g(r, hsd[0]), c2: g(r, cond[1]), h2: g(r, hsd[1]), note: g(r, note) }; })
+      .filter(function (x) { return x.name && x.st && !x.st.includes('suspend'); });   // bỏ dòng Suspended
+  }
+  var isDash = function (v) { return !v || /^[-–—]+$/.test(v); };
+  var cellK = function (v) { return isDash(v) ? '<span class="dash">–</span>' : esc(v); };
+  var cellH = function (v, c) { return isDash(v) ? '<span class="dash">–</span>' : '<b class="' + (c || '') + '">' + esc(v) + '</b>'; };
+
+  var HK = 'food', CACHE = {};
+  function setHeads() { }
+  async function loadHsd(force) {
+    setHeads();
+    if (force) delete CACHE[HK];
+    if (CACHE[HK]) return renderHsd();
+    var k = HK;
+    $('hsdList').innerHTML = '<div class="empty">⏳ Đang tải...</div>'; $('hsdSum').innerHTML = '';
+    try { CACHE[k] = parseHSD(await loadTab(TABS[k].tab)); if (k === HK) renderHsd(); }
+    catch (e) { if (k === HK) $('hsdList').innerHTML = '<div class="empty err">❌ ' + esc(e.message) + '</div>'; }
+  }
+  function renderHsd() {
+    var DATA = CACHE[HK], q = norm($('hsdSearch').value), tb = $('hsdList');
+    var list = q ? DATA.filter(function (x) { return norm(x.name + x.c1 + x.h1 + x.c2 + x.h2 + x.note).includes(q); }) : DATA;
+    $('hsdSum').innerHTML = '<span class="chip">' + TABS[HK].sub + '</span><span class="chip">' + list.length + (q ? ' / ' + DATA.length : '') + ' sản phẩm</span>';
+    if (!DATA.length) { tb.innerHTML = '<div class="empty">Chưa có dữ liệu.</div>'; return; }
+    if (!list.length) { tb.innerHTML = '<div class="empty">Không có kết quả phù hợp.</div>'; return; }
+    var sec = function (cls, label, c, h) { return '<div class="hsec ' + cls + '"><div class="hlabel">' + esc(label) + '</div><div class="hrow"><span class="hk">Điều kiện bảo quản</span><span class="hv">' + cellK(c) + '</span></div><div class="hrow"><span class="hk">HSD</span><span class="hv">' + cellH(h) + '</span></div></div>'; };
+    tb.innerHTML = list.map(function (x) {
+      return '<article class="hcard"><h3 class="hname">' + esc(x.name) + '</h3>' + sec('s1', TABS[HK].g1, x.c1, x.h1) + sec('s2', TABS[HK].g2, x.c2, x.h2) + (isDash(x.note) ? '' : '<div class="hnote"><b>Ghi chú:</b> ' + esc(x.note) + '</div>') + '</article>';
+    }).join('');
+  }
+  document.querySelectorAll('#hsdSeg .seg-btn').forEach(function (b) {
+    b.onclick = function () {
+      HK = b.dataset.k; $('hsdSearch').value = '';
+      document.querySelectorAll('#hsdSeg .seg-btn').forEach(function (x) { var on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
+      loadHsd();
+    };
+  });
+  $('hsdReload').onclick = function () { loadHsd(true); };
+  $('hsdSearch').oninput = function () { if (CACHE[HK]) renderHsd(); };
+
+  show(location.hash.replace('#', '') || 'home');
+})();
+</script>
+</body>
+</html>

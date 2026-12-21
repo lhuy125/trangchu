@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<!-- Kiểm tra phiên đăng nhập hub: chưa đăng nhập / hết hạn / không có quyền "qa_expired" thì quay về trang chủ -->
+<style>html.auth-pending body{visibility:hidden}</style>
+<script>
+(function () {
+    var FEATURE = 'qa_expired', HOME = 'index.html', KEY = 'hub_session';
+    var HUB_API = "https://script.google.com/macros/s/AKfycbzQj1ADrFFHyaCPARFNXzs5aBicbgVFklN6w8XEMzOMwAMH-eVly-mkAcBzyPEgtFoR2g/exec";
+    var root = document.documentElement;
+    function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); if (s && s.token && s.exp > Date.now()) return s; } catch (e) {} return null; }
+    function can(s) { var f = (s && s.features) || []; return f.indexOf('*') !== -1 || f.indexOf(FEATURE) !== -1; }
+    function deny(clear) {
+        if (clear) { try { localStorage.removeItem(KEY); } catch (e) {} }
+        root.classList.add('auth-pending');
+        location.replace(HOME);
+    }
+    var s = load();
+    if (!s) { return deny(true); }
+    if (!can(s)) { return deny(false); }
+    // Phiên hợp lệ trên máy: cho vào ngay, rồi xác thực lại với máy chủ ở nền
+    fetch(HUB_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'verify', token: s.token })
+    }).then(function (r) { return r.text(); }).then(function (t) {
+        var j = JSON.parse(t);
+        if (!j.ok) { return deny(true); }               // tài khoản bị khóa / token hết hạn
+        s.features = j.data.features || [];
+        s.name = j.data.name || s.name;
+        try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+        if (!can(s)) { deny(false); }                    // bị thu hồi quyền
+    }).catch(function () { /* mất mạng: giữ nguyên phiên cục bộ */ });
+})();
+</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Hệ thống nội bộ cửa hàng | QA &amp; Expired</title>
+<link rel="icon" type="image/png" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%2300843D%27%2F%3E%3C%2Fsvg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+<style>
+/* Giao diện đồng bộ với webapp Kiểm date / Giao việc: nhẹ, không blur, không animation */
+:root{--bg:#eef2f0;--card:#fff;--text:#1f2a24;--muted:#66756d;--border:#dbe3de;--input:#fff;--soft:#f3f6f4;--green:#00843D;--red:#EE2E24;--pass:#dcfce7;--pass-t:#14532d;--fail:#fee2e2;--fail-t:#991b1b}
+.dark{--bg:#0e1311;--card:#171d1a;--text:#e8efeb;--muted:#93a39a;--border:#2a342f;--input:#1f2723;--soft:#1f2723;--pass:#14301f;--pass-t:#86efac;--fail:#3b1517;--fail-t:#fca5a5;color-scheme:dark}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}.hidden{display:none!important}
+.container{max-width:1280px;margin:0 auto;padding:16px}
+.topbar{background:#0f1a15;color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:inset 0 3px 0 var(--green)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand img{width:48px;height:48px;border-radius:12px;background:#fff;padding:2px;object-fit:cover;flex-shrink:0}
+.brand h1{margin:0;font-size:17px;font-weight:700}.brand h1 .sep{color:var(--red)}.brand h1 .accent{color:#34d399}
+.brand p{margin:2px 0 0;color:#a1a1aa;font-size:12px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:600;color:#fff;background:#52525b;text-decoration:none;display:inline-block;text-align:center}
+.btn:active{opacity:.8}.btn:disabled{opacity:.5;pointer-events:none}
+.btn.g{background:var(--green)}
+.btn-ghost{background:rgba(255,255,255,.14);color:#d1fae5}
+.input{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--input);color:var(--text);outline:none;font-size:16px}
+.input:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(0,132,61,.25)}
+.home-grid{display:grid;grid-template-columns:1fr;gap:16px;max-width:900px;margin:20px auto}
+@media (min-width:700px){.home-grid{grid-template-columns:1fr 1fr}}
+.home-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px;color:var(--text);width:100%}
+.home-card:active{background:var(--soft)}
+@media (hover:hover){.home-card:hover{border-color:var(--green)}}
+.home-card .ico{font-size:40px;line-height:1}.home-card .t{font-size:20px;font-weight:700}.home-card .d{color:var(--muted)}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.bar .input{flex:1;min-width:200px;max-width:420px}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-weight:700}
+.chip{border-radius:999px;padding:5px 12px;background:var(--card);border:1px solid var(--border)}
+.chip.p{background:var(--pass);color:var(--pass-t);border-color:transparent}.chip.f{background:var(--fail);color:var(--fail-t);border-color:transparent}
+.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);max-height:calc(100vh - 260px)}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{background:var(--green);color:#fff;text-align:left;padding:10px;font-weight:600;white-space:nowrap;position:sticky;top:0;z-index:1}
+.t td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.t th.r{text-align:right}.t td.n{white-space:nowrap}.t td.r{text-align:right;white-space:nowrap}
+.t tr.pass td{background:var(--pass);color:var(--pass-t)}
+.t tr.fail td{background:var(--fail);color:var(--fail-t)}
+.t tr.pass td,.t tr.fail td{border-bottom-color:rgba(0,0,0,.06)}
+.t td b{font-weight:800}.tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.55)}
+.dark .tag{background:rgba(0,0,0,.35)}
+.t .empty{text-align:center;color:var(--muted);padding:28px 10px;font-weight:600}
+.t .empty.err{color:var(--red)}
+.note{font-size:12px;color:var(--muted);font-weight:600;margin:8px 0 0}
+@media screen and (max-width:767px){
+ body{font-size:15px}
+ .container{padding:10px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .topbar{flex-wrap:nowrap;padding:10px 12px;margin-bottom:12px;border-radius:14px}
+ .brand img{width:40px;height:40px}.brand h1{font-size:14px;line-height:1.25}
+ .brand h1 .sep{display:none}.brand h1 .accent{display:block;font-size:12px}.brand p{display:none}
+ .top-actions{flex-wrap:nowrap;flex-shrink:0}.btn-ghost .lbl{display:none}
+ .btn{min-height:44px}.btn-ghost{min-width:44px;padding-left:0;padding-right:0}
+ .input{min-height:44px}.home-card{padding:20px}
+ .table-wrap{max-height:calc(100vh - 300px)}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="topbar">
+    <div class="brand">
+      <a id="bLogo" href="index.html" aria-label="Về trang chủ hệ thống" title="Về trang chủ hệ thống" style="display:block;line-height:0;flex-shrink:0;border:0;background:none;padding:0"><span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#00843D;font-size:20px;line-height:1;flex-shrink:0">🏠</span></a>
+      <div><h1>Hệ thống nội bộ cửa hàng <span class="sep">|</span> <span class="accent">QA &amp; Expired</span></h1><p id="sub">Xem dữ liệu chấm QA và hàng hết hạn</p></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="bHome">🏠<span class="lbl"> Trang chủ</span></button>
+      <button class="btn btn-ghost" id="themeBtn" onclick="toggleTheme()">🌙<span class="lbl"> Chế độ tối</span></button>
+    </div>
+  </header>
+
+  <div id="vHome" class="home-grid">
+    <button class="home-card" id="bQA"><span class="ico">📝</span><span class="t">QA Score</span><span class="d">Điểm chấm QA của các cửa hàng trong tháng này</span></button>
+    <button class="home-card" id="bEx"><span class="ico">⏰</span><span class="t">Expired list</span><span class="d">Danh sách hàng hết hạn trong 3 tháng gần nhất</span></button>
+  </div>
+
+  <div id="vQA" class="hidden">
+    <div class="bar"><input class="input" id="qSearch" placeholder="Tìm số cửa hàng, địa chỉ, tên OM, AS/AM hoặc người chấm"><button class="btn g" id="qReload">↻ Tải lại</button></div>
+    <div class="sum" id="qSum"></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Ngày giờ ghi nhận</th><th>Số cửa hàng</th><th>Địa chỉ</th><th>Người chấm</th><th>AS/AM</th><th>OM</th><th class="r">Điểm</th><th class="r">% điểm</th></tr></thead><tbody id="qTb"></tbody></table></div>
+    <p class="note">Đạt từ 83% trở lên là đậu (xanh), dưới 83% là rớt (đỏ). Chỉ hiển thị dữ liệu của tháng hiện tại.</p>
+  </div>
+
+  <div id="vEx" class="hidden">
+    <div class="bar"><input class="input" id="eSearch" placeholder="Tìm cửa hàng, sản phẩm, lý do..."><button class="btn g" id="eReload">↻ Tải lại</button></div>
+    <div class="sum" id="eSum"></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Store</th><th>Store name</th><th>Reason</th><th>Product</th><th class="r">Quantity</th><th>Description</th><th>Create</th></tr></thead><tbody id="eTb"></tbody></table></div>
+    <p class="note">Dữ liệu 3 tháng gần nhất, mới nhất nằm trên.</p>
+  </div>
+</div>
+
+<script>
+/* ====== CẤU HÌNH ====== */
+const SHEET_ID = '1dwCkNEQdpw65TM5cZONwQ87uEaCHqUzcMRwP7ji2JFI';
+const TAB_QA = 'Sheet4';        // tab chứa điểm QA
+const TAB_EXPIRED = 'Sheet2';   // tab chứa Expired list
+const PASS_PCT = 83;            // từ 83% trở lên là đậu
+const EXPIRED_MONTHS = 3;       // lấy dữ liệu 3 tháng gần nhất
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+
+/* ---------- Đọc Google Sheet (cần chia sẻ "Bất kỳ ai có liên kết - Người xem") ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim() !== '')).map(r => r.map(x => String(x).trim()));
+}
+const GV = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?sheet=';
+const SHARE_ERR = 'Không đọc được Google Sheet. Hãy mở sheet > Chia sẻ > "Bất kỳ ai có liên kết" (quyền Người xem), và kiểm tra lại SHEET_ID / tên tab.';
+function loadJsonp(tab) {   // cách dự phòng: nạp bằng thẻ script, không bị chặn CORS (kể cả khi mở file từ máy)
+  return new Promise((ok, no) => {
+    const cb = '__gv' + Date.now() + Math.random().toString(36).slice(2, 6), s = document.createElement('script');
+    const done = () => { clearTimeout(tm); delete window[cb]; s.remove(); };
+    const tm = setTimeout(() => { done(); no(new Error(SHARE_ERR)); }, 15000);
+    window[cb] = r => {
+      done();
+      if (!r || r.status === 'error' || !r.table) return no(new Error(SHARE_ERR));
+      const cell = c => (c ? (c.f != null ? c.f : (c.v == null ? '' : c.v)) : '');
+      const head = r.table.cols.map(c => String(c.label || '').trim());
+      const rows = r.table.rows.map(x => (x.c || []).map(c => String(cell(c)).trim()));
+      if (head.some(Boolean)) rows.unshift(head);
+      ok(rows.filter(x => x.some(v => v !== '')));
+    };
+    s.onerror = () => { done(); no(new Error(SHARE_ERR)); };
+    s.src = GV + encodeURIComponent(tab) + '&tqx=responseHandler:' + cb + ';out:json';
+    document.head.appendChild(s);
+  });
+}
+async function loadTab(tab) {
+  try {
+    const r = await fetch(GV + encodeURIComponent(tab) + '&tqx=out:csv'), t = await r.text();
+    if (r.ok && !/^\s*<(!doctype|html)/i.test(t)) return parseCSV(t);
+  } catch (e) { /* bị chặn CORS hoặc mất mạng: thử cách dự phòng */ }
+  return loadJsonp(tab);
+}
+
+/* ---------- Ngày giờ ---------- */
+function dateOrder(vals) {   // đoán định dạng ngày của sheet: tháng/ngày hay ngày/tháng
+  let mdy = 0, dmy = 0;
+  vals.forEach(v => { const m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-]\d{4}/.exec(v); if (!m) return; if (+m[1] > 12) dmy++; if (+m[2] > 12) mdy++; });
+  return dmy > mdy ? 'dmy' : 'mdy';
+}
+function parseDate(s, order) {
+  s = String(s == null ? '' : s).trim(); if (!s) return null; let m;
+  const mk = (y, mo, d, h, mi, se, ap) => {
+    h = +(h || 0); ap = String(ap || '').toLowerCase();
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+    const dt = new Date(+y, mo - 1, +d, h, +(mi || 0), +(se || 0));
+    return (dt.getMonth() === mo - 1 && dt.getDate() === +d) ? dt : null;   // loại ngày không tồn tại (vd 31/02)
+  };
+  const T = '(?:[ T,]+(\\d{1,2})[:h](\\d{2})(?::(\\d{2}))?(?:\\.\\d+)?\\s*([AaPp][Mm])?)?';
+  // Date(2026,10,25,15,45,0) — kiểu gviz (tháng tính từ 0)
+  if ((m = /^Date\((\d{4}),(\d{1,2}),(\d{1,2})(?:,(\d{1,2}),(\d{1,2})(?:,(\d{1,2}))?)?\)/.exec(s))) return mk(m[1], +m[2] + 1, m[3], m[4], m[5], m[6]);
+  // yyyy-mm-dd hoặc yyyy/mm/dd (+ giờ)
+  if ((m = new RegExp('^(\\d{4})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{1,2})' + T).exec(s))) return mk(m[1], +m[2], m[3], m[4], m[5], m[6], m[7]);
+  // a/b/yyyy (+ giờ): theo order, nếu không hợp lệ thì thử thứ tự còn lại
+  if ((m = new RegExp('^(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{4})' + T).exec(s))) {
+    const a = +m[1], b = +m[2];
+    const first = order === 'dmy' ? mk(m[3], b, a, m[4], m[5], m[6], m[7]) : mk(m[3], a, b, m[4], m[5], m[6], m[7]);
+    return first || (order === 'dmy' ? mk(m[3], a, b, m[4], m[5], m[6], m[7]) : mk(m[3], b, a, m[4], m[5], m[6], m[7]));
+  }
+  // số serial của Google Sheets (vd 46000.65)
+  if (/^\d{5}(?:\.\d+)?$/.test(s)) { const ms = Math.round((parseFloat(s) - 25569) * 86400000), u = new Date(ms); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds()); }
+  return null;
+}
+
+const p2 = n => String(n).padStart(2, '0');
+function fmtDate(d, raw) {   // hiển thị dd/mm/yyyy (kèm giờ nếu sheet có giờ)
+  if (!d) return raw || '';
+  let t = p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
+  if (/\d{1,2}[:h]\d{2}/.test(raw || '') || /^\d{5}\.\d+$/.test(raw || '')) t += ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  return t;
+}
+
+/* ---------- QA Score ---------- */
+const pctVal = s => { const t = String(s || '').replace(',', '.'); const m = /(-?\d+(?:\.\d+)?)\s*%?/.exec(t); if (!m) return null; let v = parseFloat(m[1]); if (!/%/.test(t) && v <= 1) v *= 100; return v; };
+let QA = null;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function qaCol(h) {   // tên cột của sheet QA -> khoá chuẩn
+  const n = norm(h);
+  return ({ month: 'month', startedat: 'start', endedat: 'end', storeid: 'store', storename: 'addr', auditorname: 'aud', totalevaluationscore: 'score', asam: 'am', om: 'om', score: 'pct' })[n] || null;
+}
+async function loadQA() {
+  $('qTb').innerHTML = '<tr><td colspan="8" class="empty">⏳ Đang tải...</td></tr>'; $('qSum').innerHTML = '';
+  try {
+    const rows = await loadTab(TAB_QA);
+    let hi = -1, map = {};
+    for (let i = 0; i < Math.min(rows.length, 6); i++) {
+      const m = {}; rows[i].forEach((h, c) => { const k = qaCol(h); if (k && !(k in m)) m[k] = c; });
+      if ('start' in m && 'store' in m && 'pct' in m) { hi = i; map = m; break; }
+    }
+    if (hi < 0) throw new Error('Không thấy tiêu đề cột (STARTED AT, STORE ID, STORE NAME, TOTAL EVALUATION SCORE, AS/AM, OM, %SCORE) trong tab "' + TAB_QA + '". Tiêu đề đọc được: ' + (rows[0] || []).join(' | '));
+    const get = (r, k) => (k in map ? (r[map[k]] || '') : '');
+    const data = rows.slice(hi + 1);
+    const order = dateOrder(data.map(r => get(r, 'start')));
+    QA = data.map(r => {
+      const raw = get(r, 'start'), mo = /^([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/.exec(get(r, 'month'));
+      let d = parseDate(raw, order);
+      if (mo) {   // cột MONTH ("Jan 2025") là chuẩn: nếu ngày đọc ra lệch tháng thì đọc lại theo thứ tự ngày/tháng còn lại
+        const mi = MONTHS.indexOf(mo[1].toLowerCase()), y = +mo[2];
+        if (!d || d.getMonth() !== mi || d.getFullYear() !== y) {
+          const alt = parseDate(raw, order === 'dmy' ? 'mdy' : 'dmy');
+          if (alt && alt.getMonth() === mi && alt.getFullYear() === y) d = alt;
+        }
+      }
+      return { d, at: fmtDate(d, raw), store: get(r, 'store'), addr: get(r, 'addr'), aud: get(r, 'aud').trim(), am: get(r, 'am'), om: get(r, 'om'), score: get(r, 'score'), pct: get(r, 'pct'), v: pctVal(get(r, 'pct')) };
+    }).filter(x => x.d && x.v != null);
+    QA.sort((a, b) => b.d - a.d);
+    renderQA();
+  } catch (e) { $('qTb').innerHTML = '<tr><td colspan="8" class="empty err">❌ ' + esc(e.message) + '</td></tr>'; }
+}
+function renderQA() {
+  const now = new Date(), q = norm($('qSearch').value), tb = $('qTb');
+  // Không tìm kiếm: chỉ hiện tháng hiện tại. Có tìm kiếm: tìm trên toàn bộ dữ liệu, kể cả các tháng trước.
+  const base = q ? QA.filter(x => norm(x.store + x.addr + x.aud + x.am + x.om).includes(q))
+                 : QA.filter(x => x.d.getFullYear() === now.getFullYear() && x.d.getMonth() === now.getMonth());
+  const np = base.filter(x => x.v >= PASS_PCT).length;
+  $('qSum').innerHTML = '<span class="chip">' + (q ? 'Tất cả các tháng' : 'Tháng ' + (now.getMonth() + 1) + '/' + now.getFullYear()) + '</span><span class="chip">' + base.length + ' lượt chấm</span><span class="chip p">Đậu ' + np + '</span><span class="chip f">Rớt ' + (base.length - np) + '</span>';
+  if (!base.length) { tb.innerHTML = '<tr><td colspan="8" class="empty">' + (q ? 'Không có kết quả phù hợp.' : 'Hiện tại chưa có dữ liệu chấm QA.') + '</td></tr>'; if (!q) $('qSum').innerHTML = ''; return; }
+  tb.innerHTML = base.map(x => { const ok = x.v >= PASS_PCT;
+    return '<tr class="' + (ok ? 'pass' : 'fail') + '"><td class="n">' + esc(x.at) + '</td><td class="n"><b>' + esc(x.store) + '</b></td><td>' + esc(x.addr) + '</td><td class="n">' + esc(x.aud) + '</td><td class="n">' + esc(x.am) + '</td><td class="n">' + esc(x.om) + '</td><td class="r">' + esc(x.score) + '</td><td class="r"><b>' + esc(x.pct) + '</b><span class="tag">' + (ok ? 'ĐẬU' : 'RỚT') + '</span></td></tr>'; }).join('');
+}
+
+/* ---------- Expired list ---------- */
+let EX = null, EX_MISS = '', EX_BAD = [];
+const EX_KEYS = ['store', 'storename', 'reason', 'product', 'quantity', 'description', 'create'];
+function exCol(h) {   // tên cột -> khoá chuẩn (chấp nhận Store ID / StoreID / Store_Name / quanity / decription / created...)
+  const n = norm(h);
+  if (!n) return null;
+  if (n.includes('store') || n.includes('cuahang') || n.includes('outlet')) return /name|ten/.test(n) ? 'storename' : 'store';
+  if (n.startsWith('reason')) return 'reason';
+  if (n.startsWith('product')) return 'product';
+  if (n.startsWith('quan') || n === 'qty') return 'quantity';
+  if (n.startsWith('desc')) return 'description';
+  if (n.startsWith('creat')) return 'create';
+  return null;
+}
+/* Cột Create của tab Expired lúc mm/dd/yyyy (vd "1/5/2026 14:30:00"), lúc dd/mm/yyyy (vd "07/04/2026 03:12PM").
+   Ưu tiên lấy ngày trong cột Description ("...kiểm tra lúc 02:30PM 05/01/2026...") vì luôn là dd/mm/yyyy;
+   nếu không có thì đoán theo định dạng giờ: có AM/PM dính liền → dd/mm, còn lại → mm/dd. */
+function parseExpiredDate(raw, desc) {
+  const m = /lúc\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm])?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(String(desc || ''));
+  if (m) { const d = parseDate(m[4] + '/' + m[5] + '/' + m[6] + ' ' + m[1] + ':' + m[2] + (m[3] || ''), 'dmy'); if (d) return d; }
+  const s = String(raw == null ? '' : raw).trim();
+  return parseDate(s, /\d{1,2}:\d{2}\s*[AaPp][Mm]\s*$/.test(s) ? 'dmy' : 'mdy');
+}
+async function loadEX() {
+  $('eTb').innerHTML = '<tr><td colspan="7" class="empty">⏳ Đang tải...</td></tr>'; $('eSum').innerHTML = '';
+  try {
+    const rows = await loadTab(TAB_EXPIRED);
+    let hi = -1, map = {};
+    for (let i = 0; i < Math.min(rows.length, 6); i++) {
+      const m = {}; rows[i].forEach((h, c) => { const k = exCol(h); if (k && !(k in m)) m[k] = c; });
+      if (Object.keys(m).length >= 4 && 'create' in m) { hi = i; map = m; break; }
+    }
+    if (hi < 0) throw new Error('Không thấy tiêu đề cột (Store, Store name, Reason, Product, Quantity, Description, Create) trong tab "' + TAB_EXPIRED + '". Kiểm tra lại tên tab trong cấu hình.');
+    const data = rows.slice(hi + 1);   // cột Create trộn lẫn mm/dd/yyyy và dd/mm/yyyy → đọc theo từng dòng
+    EX = data.map(r => { const o = { d: parseExpiredDate(r[map.create], 'description' in map ? r[map.description] : '') }; EX_KEYS.forEach(k => { o[k] = k in map ? (r[map[k]] || '') : ''; }); return o; }).filter(x => x.d || x.store || x.product);
+    EX_BAD = EX.filter(x => !x.d && x.create).map(x => x.create);
+    EX_MISS = ['store', 'storename'].filter(k => !(k in map)).length ? rows[hi].join(' | ') : '';
+    renderEX();
+  } catch (e) { $('eTb').innerHTML = '<tr><td colspan="7" class="empty err">❌ ' + esc(e.message) + '</td></tr>'; }
+}
+function renderEX() {
+  const from = new Date(); from.setHours(0, 0, 0, 0); from.setMonth(from.getMonth() - EXPIRED_MONTHS);
+  const q = norm($('eSearch').value), tb = $('eTb');
+  const rec = EX.filter(x => x.d && x.d >= from).sort((a, b) => b.d - a.d);   // mới nhất lên trên
+  const list = q ? rec.filter(x => norm(EX_KEYS.map(k => x[k]).join(' ')).includes(q)) : rec;
+  $('eSum').innerHTML = '<span class="chip">' + rec.length + ' dòng</span><span class="chip">Từ ' + String(from.getDate()).padStart(2, '0') + '/' + String(from.getMonth() + 1).padStart(2, '0') + '/' + from.getFullYear() + '</span>' + (EX_BAD.length ? '<span class="chip f">' + EX_BAD.length + ' dòng không đọc được ngày, ví dụ: ' + esc(EX_BAD.slice(0, 3).join(' ; ')) + '</span>' : '') + (EX_MISS ? '<span class="chip f">Không nhận ra cột Store / Store name. Tiêu đề đọc được: ' + esc(EX_MISS) + '</span>' : '');
+  if (!rec.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Chưa có dữ liệu Expired trong 3 tháng gần nhất.</td></tr>'; return; }
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">Không có kết quả phù hợp.</td></tr>'; return; }
+  tb.innerHTML = list.map(x => '<tr><td class="n"><b>' + esc(x.store) + '</b></td><td>' + esc(x.storename) + '</td><td>' + esc(x.reason) + '</td><td>' + esc(x.product) + '</td><td class="r">' + esc(x.quantity) + '</td><td>' + esc(x.description) + '</td><td class="n">' + esc(fmtDate(x.d, x.create)) + '</td></tr>').join('');
+}
+
+/* ---------- Điều hướng ---------- */
+function show(id) {
+  ['vHome', 'vQA', 'vEx'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+  $('sub').textContent = id === 'vQA' ? 'QA Score' : id === 'vEx' ? 'Expired list' : 'Xem dữ liệu chấm QA và hàng hết hạn';
+  window.scrollTo(0, 0);
+}
+function toggleTheme() {
+  const d = document.documentElement.classList.toggle('dark');
+  try { localStorage.setItem('theme', d ? 'dark' : 'light'); } catch (e) {}
+  themeLabel();
+}
+function themeLabel() {
+  const d = document.documentElement.classList.contains('dark');
+  $('themeBtn').innerHTML = (d ? '☀️' : '🌙') + '<span class="lbl"> ' + (d ? 'Chế độ sáng' : 'Chế độ tối') + '</span>';
+}
+themeLabel();
+$('bHome').onclick = () => show('vHome');
+$('bQA').onclick = () => { show('vQA'); loadQA(); };
+$('bEx').onclick = () => { show('vEx'); loadEX(); };
+$('qReload').onclick = loadQA; $('eReload').onclick = loadEX;
+$('qSearch').oninput = () => QA && renderQA();
+$('eSearch').oninput = () => EX && renderEX();
+</script>
+</body>
+</html>

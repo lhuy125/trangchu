@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<script src="auth.js"></script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Hệ thống nội bộ cửa hàng | Giao việc</title>
+<link rel="icon" type="image/png" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%2300843D%27%2F%3E%3C%2Fsvg%3E">
+<script>try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
+<style>
+/* Giao diện đồng bộ với webapp Kiểm date: nhẹ, không blur, không animation */
+:root{--bg:#eef2f0;--card:#fff;--text:#1f2a24;--muted:#66756d;--border:#dbe3de;--input:#fff;--soft:#f3f6f4;--green:#00843D;--green-d:#006c31;--red:#EE2E24;--fresh:#bdebcd;--tint-green:#ecfdf3;--floor:#c9e7ff;--shelf:#fff1a8;--shelf-b:#f0a800;--lbl:#4a2a7a;--zone:#f1ddff;--zone-b:#a45bd6;--wc:#c6f4ef;--wc-b:#14a39a;--wc-t:#075a54}
+.dark{--bg:#0e1311;--card:#171d1a;--text:#e8efeb;--muted:#93a39a;--border:#2a342f;--input:#1f2723;--soft:#1f2723;--fresh:#1f5a36;--tint-green:#14301f;--floor:#10304f;--shelf:#4a3f12;--shelf-b:#e0a800;--lbl:#e6d3ff;--zone:#33214a;--zone-b:#a77be0;--wc:#0f4a47;--wc-b:#2fd0c3;--wc-t:#bff7f1;color-scheme:dark}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}.hidden{display:none!important}
+.container{max-width:1280px;margin:0 auto;padding:16px}
+.topbar{background:#0f1a15;color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:inset 0 3px 0 var(--green)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand img{width:48px;height:48px;border-radius:12px;background:#fff;padding:2px;object-fit:cover;flex-shrink:0}
+.brand h1{margin:0;font-size:17px;font-weight:700}.brand h1 .sep{color:var(--red)}.brand h1 .accent{color:#34d399}
+.brand p{margin:2px 0 0;color:#a1a1aa;font-size:12px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:600;color:#fff;background:#52525b;text-decoration:none;display:inline-block;text-align:center}
+.btn:active{opacity:.8}.btn:disabled{opacity:.5;pointer-events:none}
+.btn.g{background:var(--green)}.btn.r{background:var(--red)}
+.btn-ghost{background:rgba(255,255,255,.14);color:#d1fae5}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;max-width:520px;margin:0 auto 16px}
+.card h2{margin:0 0 6px;font-size:17px;font-weight:700}.card p{margin:0 0 12px;color:var(--muted)}
+.input{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--input);color:var(--text);outline:none;font-size:16px}
+.input:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(0,132,61,.25)}
+.msg{margin-top:10px;font-weight:600;min-height:18px;color:var(--muted)}.msg.err{color:var(--red)}
+/* Trang chủ: thẻ lớn như Kiểm date */
+.home-grid{display:grid;grid-template-columns:1fr;gap:16px;max-width:900px;margin:20px auto}
+@media (min-width:700px){.home-grid{grid-template-columns:1fr 1fr}.home-grid .wide{grid-column:1/-1}}
+.home-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px;color:var(--text);width:100%}
+.home-card:active{background:var(--soft)}
+@media (hover:hover){.home-card:hover{border-color:var(--green)}}
+.home-card .ico{font-size:40px;line-height:1}.home-card .t{font-size:20px;font-weight:700}.home-card .d{color:var(--muted)}
+/* Danh sách công việc theo tuần */
+.weekbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.weekbar .input{width:auto;max-width:100%;min-width:220px}
+.weekbar .sum{font-weight:700;color:var(--green)}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t th{background:var(--green);color:#fff;text-align:left;padding:10px;font-weight:600;white-space:nowrap}
+.t td{padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.t td.tk{font-weight:600;min-width:160px}
+.t td.dn{width:1%;white-space:nowrap;text-align:right}
+.t tr.ok td{background:var(--tint-green)}
+.t input{border:1px solid var(--border);background:var(--input);width:100%;min-width:130px;padding:8px;border-radius:8px;outline:0}
+.t input:focus{border-color:var(--green)}.t input:disabled{opacity:.7}
+.t .empty{text-align:center;color:var(--muted);padding:18px}
+/* Báo cáo công việc theo tuần: bảng kiểu Excel */
+.rp{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+.rp th,.rp td{border:1px solid #b9c4be;padding:8px 10px;vertical-align:middle}
+.dark .rp th,.dark .rp td{border-color:#3a4640}
+.rp th{background:var(--green);color:#fff;text-align:center;white-space:nowrap;position:sticky;top:0}
+.rp td.d{font-weight:700;text-align:center;background:var(--soft);white-space:nowrap}
+.rp td.c{font-weight:600;text-align:center;white-space:nowrap}
+.rp td.tm{white-space:nowrap;text-align:center}
+.rp td.miss{background:#fde2e2;color:#b42318;font-weight:600;text-align:center}
+.dark .rp td.miss{background:#4a1f1f;color:#fecaca}
+.hint{font-size:12px;margin:4px 0 0;font-weight:600;color:var(--muted)}
+/* Sơ đồ kệ: nền sàn xanh xám, kệ nổi bật hơn, nhãn không có nền */
+.mapwrap{overflow:auto;background:var(--floor);border:1px solid var(--border);border-radius:16px;padding:8px}
+#grid{display:grid;gap:3px;min-width:1000px}
+.lb{background:var(--zone);color:var(--lbl);border:1.5px dashed var(--zone-b);border-radius:4px;font-weight:700;font-size:calc(11px*var(--k,1));overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;overflow:hidden}
+.sh{background:var(--shelf);color:var(--text);border:2px solid var(--shelf-b);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.25);font-size:calc(10px*var(--k,1));line-height:1.15;padding:2px;overflow:hidden;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0}
+.sh b{font-size:calc(11px*var(--k,1))}.sh i{font-style:normal;color:var(--muted)}.sh .who{color:var(--green);font-weight:700;margin-top:1px}
+.sh.fresh{background:var(--fresh);border-color:var(--green)}.sh i{color:#5b6670}.dark .sh i{color:#b3bcc4}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 8px;color:var(--muted);font-size:12px;font-weight:600}
+.legend span:before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;background:var(--shelf);border:1.5px solid var(--shelf-b)}
+.legend span.f:before{background:var(--fresh);border-color:var(--green)}
+.legend span.w:before{background:var(--wc);border-color:var(--wc-b)}
+.lb.wc{background:var(--wc);border:2px solid var(--wc-b);color:var(--wc-t);cursor:pointer;flex-direction:column;border-radius:6px;gap:1px}.lb.wc i{font-style:normal;font-weight:600;opacity:.85}
+.drow{display:grid;grid-template-columns:74px 1fr 46px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+.drow.off{opacity:.5}.drow small{display:block;color:var(--muted);font-weight:400}
+.drow .input{font-size:15px;padding:8px}.chk{min-height:40px;font-size:18px;padding:0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.sheet{background:var(--card);border:1px solid var(--border);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border-radius:16px;padding:18px}
+.sheet h2{font-size:16px}
+.job{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.job small{display:block;color:var(--muted)}.job .acts{display:flex;gap:6px;flex-shrink:0}
+.mrow{display:flex;gap:6px;margin-top:8px}.mrow .input{font-size:15px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:90vw;background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;z-index:60;box-shadow:0 6px 16px rgba(0,0,0,.3);text-align:center}
+@media screen and (max-width:767px){
+ body{font-size:15px}
+ .container{padding:10px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+ .topbar{flex-wrap:nowrap;padding:10px 12px;margin-bottom:12px;border-radius:14px}
+ .brand img{width:40px;height:40px}.brand h1{font-size:14px;line-height:1.25}
+ .brand h1 .sep{display:none}.brand h1 .accent{display:block;font-size:12px}.brand p{display:none}
+ .top-actions{flex-wrap:nowrap;flex-shrink:0}.btn-ghost .lbl{display:none}
+ .btn{min-height:44px}.btn-ghost{min-width:44px;padding-left:0;padding-right:0}
+ .card{padding:14px;border-radius:14px}.input{min-height:44px}
+ .home-card{padding:20px}
+ .modal{align-items:flex-end;padding:0}.sheet{max-width:none;border-radius:18px 18px 0 0;max-height:92vh;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+ .toast{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="topbar">
+    <div class="brand">
+      <a id="bLogo" href="index.html" aria-label="Về trang chủ hệ thống" title="Về trang chủ hệ thống" style="display:block;line-height:0;flex-shrink:0;border:0;background:none;padding:0"><span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#00843D;font-size:20px;line-height:1;flex-shrink:0">🏠</span></a>
+      <div><h1>Hệ thống nội bộ cửa hàng <span class="sep">|</span> <span class="accent">Giao việc</span></h1><p id="sub">Giao việc theo sơ đồ kệ</p></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="bHome">🏠<span class="lbl"> Trang chủ</span></button>
+      <button class="btn btn-ghost hidden" id="bSet">⚙️<span class="lbl"> Cài đặt</span></button>
+      <button class="btn btn-ghost hidden" id="bStore">🏬<span class="lbl"> Đổi cửa hàng</span></button>
+      <button class="btn btn-ghost" id="themeBtn" onclick="toggleTheme()">🌙<span class="lbl"> Chế độ tối</span></button>
+    </div>
+  </header>
+
+  <div id="vStart" class="card">
+    <h2>Nhập số cửa hàng</h2><p>Mỗi cửa hàng có sơ đồ kệ và danh sách công việc theo dõi riêng.</p>
+    <input class="input" id="inStore" inputmode="numeric" maxlength="20" placeholder="Số cửa hàng, vd 1167" autocomplete="off">
+    <button class="btn g" id="bGo" style="margin-top:12px;width:100%">Vào</button><div class="msg" id="mStart"></div>
+  </div>
+
+  <div id="vUpload" class="card hidden">
+    <h2>Tải sơ đồ cửa hàng <span id="upStore"></span></h2>
+    <p>Chọn file Excel có sheet <b id="upSheet"></b>. Chỉ cần làm lần đầu (có thể tải lại sau).</p>
+    <button class="btn g" id="bFile" style="width:100%">📤 Chọn file Excel sơ đồ</button>
+    <input type="file" id="file" accept=".xlsx,.xls" class="hidden"><div class="msg" id="mUp"></div>
+  </div>
+
+  <div id="vHome" class="home-grid hidden">
+    <button class="home-card" id="bTasks"><span class="ico">📋</span><span class="t">Danh sách công việc</span><span class="d">Công việc theo tuần, ghi tên và bấm hoàn thành</span></button>
+    <button class="home-card" id="bMap"><span class="ico">🗺️</span><span class="t">Công việc theo sơ đồ</span><span class="d">Bấm vào kệ để ghi nhận công việc đã làm</span></button>
+  </div>
+
+  <div id="vTasks" class="hidden">
+    <div class="weekbar"><select class="input" id="wkSel" aria-label="Chọn tuần"></select><span class="sum" id="wkSum"></span></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Công việc</th><th>Người thực hiện</th><th>Hoàn thành</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g hidden" id="bAdd">＋ Thêm / sửa công việc</button><button class="btn" id="bRep" style="background:#0f1a15">📊 Báo cáo công việc theo tuần <span id="repStore"></span></button></div>
+    <p class="hint" id="wkNote"></p>
+  </div>
+
+  <div id="vReport" class="hidden">
+    <div class="weekbar"><button class="btn" id="bRepBack">← Danh sách công việc</button><select class="input" id="rpSel" aria-label="Chọn tuần"></select><span class="sum" id="rpSum"></span></div>
+    <h2 style="margin:0 0 8px;font-size:16px" id="rpTitle"></h2>
+    <div class="table-wrap"><table class="rp"><thead><tr><th>Thứ</th><th>Ca thực hiện</th><th>Nội dung công việc</th><th>Người thực hiện</th><th>Thời gian hoàn thành</th></tr></thead><tbody id="rpTb"></tbody></table></div>
+    <p class="hint">Báo cáo tự tổng hợp cả các việc được check bên sơ đồ (kiểm date, vệ sinh, bắn bảng giá từng kệ; vệ sinh nhà vệ sinh). Ca A: 6h–14h · Ca B: 14h–22h · Ca C: các giờ còn lại (22h–6h). Chỉ gồm công việc của cửa hàng đang chọn.</p>
+  </div>
+
+  <div id="vMap" class="hidden">
+    <p style="color:var(--muted);margin:0 0 8px">Bấm vào kệ để ghi công việc, bấm "Nhà vệ sinh" để ghi vệ sinh theo ngày. Bấm nhầm thì bấm 🗑 để xoá. Chọn tuần cũ để xem báo cáo.</p>
+    <div class="weekbar"><select class="input" id="mwSel" aria-label="Chọn tuần"></select><span class="sum" id="mwSum"></span></div>
+    <div class="legend" id="legend"></div>
+    <div class="mapwrap"><div id="grid"></div></div>
+  </div>
+</div>
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbzxLsMjgDpSIykd-HG-ycy4FpYWCo8ckIR5dtuM4muQebCK-u9PvV6oF4SohlTyhumX7Q/exec';   // URL /exec của Apps Script (nhớ triển khai lại bản mới)
+const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const TWO_WEEKS = 14 * 864e5;
+const JOBS = [['DATE', 'Kiểm date'], ['CLEAN', 'Vệ sinh'], ['PRICE', 'Bắn bảng giá']];
+const $ = id => document.getElementById(id);
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} };
+const cleanStore = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+let STORE = '', LAYOUT = null, ST = {}, WK = null, RP = null, MW = null, shelfOpen = null;
+
+async function api(action, p) {
+  const r = await HubAuth.fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, storeNo: STORE }, p || {})) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.error); return j.data;
+}
+function show(id) {
+  ['vStart', 'vUpload', 'vHome', 'vTasks', 'vReport', 'vMap'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+  $('bStore').classList.toggle('hidden', id === 'vStart');
+  $('bSet').classList.toggle('hidden', id === 'vStart');
+  $('sub').textContent = STORE && id !== 'vStart' ? 'Cửa hàng ' + STORE : 'Giao việc theo sơ đồ kệ';
+}
+function goMain() { $('modal').classList.add('hidden'); show(STORE && LAYOUT ? 'vHome' : 'vStart'); }   // trang chính của app này, không về hub
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); }
+const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- Bắt đầu: số cửa hàng -> sơ đồ ---------- */
+async function enter() {
+  STORE = cleanStore($('inStore').value); $('inStore').value = STORE;
+  if (!STORE) { $('mStart').className = 'msg err'; $('mStart').textContent = 'Vui lòng nhập số cửa hàng.'; return; }
+  ls('gv_store', STORE); $('bGo').disabled = true; $('mStart').className = 'msg'; $('mStart').textContent = '⏳ Đang kiểm tra...';
+  try {
+    LAYOUT = (await api('getLayout')).layout;
+    if (LAYOUT) show('vHome'); else { $('upStore').textContent = STORE; $('upSheet').textContent = 'TL_' + STORE; show('vUpload'); }
+  } catch (e) { $('mStart').className = 'msg err'; $('mStart').textContent = '❌ ' + e.message; }
+  $('bGo').disabled = false;
+}
+
+/* ---------- Đọc sơ đồ từ sheet TL_<số cửa hàng> ---------- */
+function loadXlsx() {
+  return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = XLSX_URL; s.onload = ok; s.onerror = () => no(new Error('Không tải được thư viện đọc Excel.')); document.head.appendChild(s); });
+}
+function parseLayout(wb, store) {
+  const name = wb.SheetNames.find(n => n.trim().toUpperCase() === 'TL_' + store);
+  if (!name) throw new Error('Không thấy sheet TL_' + store + ' trong file.');
+  const ws = wb.Sheets[name], ref = XLSX.utils.decode_range(ws['!ref']), merges = ws['!merges'] || [];
+  const val = (r, c) => { const x = ws[XLSX.utils.encode_cell({ r, c })]; return x && x.v != null ? String(x.v).replace(/\s+/g, ' ').trim() : ''; };
+  const rect = (r, c) => { const m = merges.find(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c); return m ? { r1: m.s.r, c1: m.s.c, r2: m.e.r, c2: m.e.c } : { r1: r, c1: c, r2: r, c2: c }; };
+  const cells = [];
+  for (let r = ref.s.r; r <= ref.e.r; r++) for (let c = ref.s.c; c <= ref.e.c; c++) {
+    const t = val(r, c); if (!t) continue; const R = rect(r, c); if (R.r1 === r && R.c1 === c) cells.push(Object.assign({ t }, R));
+  }
+  const isCode = t => /^#\d+(\.\d+)*/.test(t);
+  const codes = cells.filter(x => isCode(x.t)), names = cells.filter(x => !isCode(x.t)), used = new Set();
+  const overH = (a, b) => a.c1 <= b.c2 && a.c2 >= b.c1, overV = (a, b) => a.r1 <= b.r2 && a.r2 >= b.r1;
+  const blocks = [];
+  codes.sort((a, b) => a.r1 - b.r1 || a.c1 - b.c1).forEach(k => {
+    const free = n => !used.has(n);   // tên nằm ngay trên (ưu tiên), ngay dưới, hoặc ngay bên trái kệ
+    const n = names.find(n => free(n) && overH(n, k) && n.r2 === k.r1 - 1) || names.find(n => free(n) && overH(n, k) && n.r1 === k.r2 + 1) || names.find(n => free(n) && overV(n, k) && n.c2 === k.c1 - 1);
+    if (n) used.add(n);
+    const b = n ? { r1: Math.min(k.r1, n.r1), c1: Math.min(k.c1, n.c1), r2: Math.max(k.r2, n.r2), c2: Math.max(k.c2, n.c2) } : k;
+    const code = k.t.split(' ')[0];
+    blocks.push({ id: code + '@' + (b.r1 + 1) + '_' + (b.c1 + 1), code, name: n ? n.t : k.t.replace(code, '').trim(), r1: b.r1, c1: b.c1, r2: b.r2, c2: b.c2 });
+  });
+  if (!blocks.length) throw new Error('Sheet ' + name + ' không có kệ nào (mã dạng #1.2.3).');
+  const labels = names.filter(n => !used.has(n)).map(n => ({ t: n.t, r1: n.r1, c1: n.c1, r2: n.r2, c2: n.c2 }));
+  return { rows: ref.e.r + 1, cols: ref.e.c + 1, blocks, labels };
+}
+async function onFile(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const m = $('mUp'); m.className = 'msg'; m.textContent = '⏳ Đang đọc file...';
+  try {
+    await loadXlsx();
+    const lay = parseLayout(XLSX.read(await f.arrayBuffer(), { type: 'array' }), STORE);
+    await api('saveLayout', { layout: lay }); LAYOUT = lay; toast('Đã lưu ' + lay.blocks.length + ' kệ'); show('vHome');
+  } catch (err) { m.className = 'msg err'; m.textContent = '❌ ' + err.message; }
+}
+
+/* ---------- Danh sách công việc theo tuần (mỗi cửa hàng ghi riêng) ---------- */
+const dm = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+const wkLabel = w => { const a = new Date(w + 'T00:00:00'); return dm(a) + ' – ' + dm(new Date(a.getTime() + 6 * 864e5)); };
+function openTasks() { show('vTasks'); $('repStore').textContent = STORE; loadWeek(''); }
+async function loadWeek(w) {
+  $('tb').innerHTML = '<tr><td colspan="3" class="empty">⏳ Đang tải...</td></tr>';
+  try { WK = await api('getWeek', { week: w || '' }); renderWeek(); }
+  catch (e) { $('tb').innerHTML = '<tr><td colspan="3" class="empty" style="color:var(--red)">❌ ' + esc(e.message) + '</td></tr>'; }
+}
+function renderWeek() {
+  const isCur = WK.week === WK.current, items = WK.items, nDone = items.filter(i => i.doneAt).length;
+  const weeks = WK.weeks.includes(WK.week) ? WK.weeks : [WK.week].concat(WK.weeks);
+  $('wkSel').innerHTML = weeks.map(w => '<option value="' + w + '"' + (w === WK.week ? ' selected' : '') + '>' + (w === WK.current ? 'Tuần này' : 'Tuần') + ' ' + wkLabel(w) + '</option>').join('');
+  $('wkSum').textContent = (isCur ? '' : '📊 Báo cáo: ') + 'Hoàn thành ' + nDone + '/' + items.length + ' việc';
+  $('bAdd').classList.toggle('hidden', !isCur);
+  $('wkNote').textContent = isCur ? 'Danh sách dùng chung cho mọi cửa hàng; cửa hàng ' + STORE + ' tự ghi tên và bấm hoàn thành. Cuối tuần (Chủ nhật) danh sách tự làm mới cho tuần sau, tuần cũ xem lại ở ô chọn tuần.' : 'Đang xem báo cáo tuần cũ, không thể chỉnh sửa.';
+  const tb = $('tb'); tb.innerHTML = '';
+  if (!items.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">Chưa có công việc nào.' + (isCur ? ' Bấm "＋ Thêm / sửa công việc".' : '') + '</td></tr>'; return; }
+  items.forEach(t => {
+    const tr = document.createElement('tr'); if (t.doneAt) tr.className = 'ok';
+    tr.innerHTML = '<td class="tk"></td><td><input placeholder="Nhập tên"></td><td class="dn"></td>';
+    tr.children[0].textContent = t.task;
+    const inp = tr.querySelector('input'), dn = tr.children[2]; inp.value = t.person;
+    if (!isCur) {
+      inp.disabled = true; dn.textContent = t.doneAt ? '✔ ' + fmt(t.doneAt) : '— Chưa làm'; dn.style.color = t.doneAt ? 'var(--green)' : 'var(--muted)'; tb.appendChild(tr); return;
+    }
+    inp.disabled = !!t.doneAt;   // đã xong thì khoá tên; muốn đổi thì bỏ hoàn thành trước
+    inp.onchange = async () => { try { await api('setPerson', { taskId: t.id, person: inp.value }); t.person = inp.value.trim(); } catch (e) { toast('❌ ' + e.message); } };
+    const b = document.createElement('button'); b.className = 'btn g';
+    b.textContent = t.doneAt ? '✔ ' + fmt(t.doneAt) : 'Hoàn thành'; if (t.doneAt) b.title = 'Bấm để bỏ hoàn thành';
+    b.onclick = async () => {
+      const undo = !!t.doneAt;
+      if (undo) { if (!confirm('Bỏ đánh dấu hoàn thành?')) return; }
+      else if (!inp.value.trim()) { toast('Vui lòng nhập tên người thực hiện'); inp.focus(); return; }
+      b.disabled = true;
+      try {
+        const r = await api('completeTask', { taskId: t.id, person: inp.value, undo });
+        t.person = r.person; t.doneAt = r.doneAt; if (!undo) ls('gv_who', r.person); renderWeek(); toast(undo ? 'Đã bỏ hoàn thành' : 'Đã ghi nhận');
+      } catch (e) { toast('❌ ' + e.message); b.disabled = false; }
+    };
+    dn.appendChild(b); tb.appendChild(tr);
+  });
+}
+/* ---------- Báo cáo công việc theo tuần (đúng cửa hàng đang chọn) ---------- */
+const SHIFT_T = { A: 'Ca A (6h–14h)', B: 'Ca B (14h–22h)', C: 'Ca C (22h–6h)' };
+const DAY_T = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+function vnParts(iso) {   // ngày + giờ theo giờ Việt Nam
+  const d = new Date(iso); if (isNaN(d)) return null;
+  const o = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach(x => o[x.type] = x.value);
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour };
+}
+function shiftOf(h) { return h >= 6 && h < 14 ? 'A' : h >= 14 && h < 22 ? 'B' : 'C'; }
+function openReport() { show('vReport'); loadReport(''); }
+async function loadReport(w) {
+  $('rpTb').innerHTML = '<tr><td colspan="5" class="empty">⏳ Đang tải...</td></tr>';
+  try { RP = await api('getWeek', { week: w || '' }); renderReport(); }
+  catch (e) { $('rpTb').innerHTML = '<tr><td colspan="5" class="empty" style="color:var(--red)">❌ ' + esc(e.message) + '</td></tr>'; }
+}
+function renderReport() {
+  const wk = RP.week, mon = new Date(wk + 'T00:00:00'), monUtc = Date.UTC(+wk.slice(0, 4), +wk.slice(5, 7) - 1, +wk.slice(8, 10));
+  const weeks = RP.weeks.includes(wk) ? RP.weeks : [wk].concat(RP.weeks);
+  $('rpSel').innerHTML = weeks.map(w => '<option value="' + w + '"' + (w === wk ? ' selected' : '') + '>' + (w === RP.current ? 'Tuần này' : 'Tuần') + ' ' + wkLabel(w) + '</option>').join('');
+  $('rpTitle').textContent = 'Báo cáo công việc theo tuần – Cửa hàng ' + STORE + ' (' + wkLabel(wk) + ')';
+  const cells = DAY_T.map(() => ({ A: [], B: [], C: [] })); let n = 0;
+  RP.items.concat(RP.auto || []).filter(t => t.doneAt).forEach(t => {   // gồm cả việc check bên sơ đồ: kiểm date / vệ sinh / bảng giá kệ, vệ sinh nhà vệ sinh
+    const p = vnParts(t.doneAt); if (!p) return;
+    const di = Math.min(6, Math.max(0, Math.round((Date.UTC(p.y, p.m - 1, p.d) - monUtc) / 864e5)));
+    cells[di][shiftOf(p.h)].push(t); n++;
+  });
+  $('rpSum').textContent = 'Đã thực hiện ' + n + ' lượt công việc';
+  let html = '';
+  DAY_T.forEach((name, di) => {
+    const dayRows = ['A', 'B', 'C'].reduce((a, k) => a + Math.max(1, cells[di][k].length), 0);
+    const date = dm(new Date(mon.getTime() + di * 864e5)); let firstDay = true;
+    ['A', 'B', 'C'].forEach(k => {
+      const list = cells[di][k].sort((a, b) => new Date(a.doneAt) - new Date(b.doneAt)), cnt = Math.max(1, list.length);
+      for (let i = 0; i < cnt; i++) {
+        html += '<tr>';
+        if (firstDay) { html += '<td class="d" rowspan="' + dayRows + '">' + name + '<br><small style="font-weight:400;color:var(--muted)">' + date + '</small></td>'; firstDay = false; }
+        if (i === 0) html += '<td class="c" rowspan="' + cnt + '">' + SHIFT_T[k] + '</td>';
+        if (!list.length) html += '<td class="miss" colspan="3">ca làm chưa thực hiện vệ sinh</td>';
+        else { const t = list[i]; html += '<td>' + esc(t.task) + '</td><td>' + esc(t.person) + '</td><td class="tm">' + esc(fmt(t.doneAt)) + '</td>'; }
+        html += '</tr>';
+      }
+    });
+  });
+  $('rpTb').innerHTML = html;
+}
+
+/* Thêm / sửa công việc: chỉ làm trong hộp thoại này (bấm nút ＋) */
+function openManager() {
+  const sh = $('sheet'), list = WK.items.map(i => ({ id: i.id, task: i.task }));
+  const draw = () => {
+    sh.innerHTML = '<h2 style="margin:0">Thêm / sửa công việc</h2><p class="hint" style="margin:4px 0 0">Thay đổi áp dụng cho mọi cửa hàng từ tuần này. Báo cáo tuần cũ không đổi.</p>' +
+      '<div class="mrow"><input class="input" id="newT" placeholder="Công việc mới" maxlength="200"><button class="btn g" id="bNew">＋</button></div><div id="mList" style="margin-top:8px"></div>' +
+      '<button class="btn" id="bClose" style="width:100%;margin-top:12px">Xong</button>';
+    const box = $('mList');
+    list.forEach((t, i) => {
+      const row = document.createElement('div'); row.className = 'mrow';
+      row.innerHTML = '<input class="input" maxlength="200"><button class="btn r" title="Xoá">🗑</button>';
+      const inp = row.querySelector('input'); inp.value = t.task;
+      inp.onchange = async () => {
+        if (!inp.value.trim()) { inp.value = t.task; return; }
+        try { await api('saveTask', { id: t.id, task: inp.value }); t.task = inp.value.trim(); toast('Đã lưu'); } catch (e) { toast('❌ ' + e.message); }
+      };
+      row.querySelector('button').onclick = async () => {
+        if (!confirm('Xoá công việc "' + t.task + '"?')) return;
+        try { await api('deleteTask', { id: t.id }); list.splice(i, 1); draw(); } catch (e) { toast('❌ ' + e.message); }
+      };
+      box.appendChild(row);
+    });
+    const add = async () => {
+      const v = $('newT').value.trim(); if (!v) { $('newT').focus(); return; }
+      $('bNew').disabled = true;
+      try { const r = await api('saveTask', { task: v }); list.push({ id: r.id, task: v }); draw(); $('newT').focus(); } catch (e) { toast('❌ ' + e.message); $('bNew').disabled = false; }
+    };
+    $('bNew').onclick = add; $('newT').onkeydown = e => { if (e.key === 'Enter') add(); };
+    $('bClose').onclick = () => { $('modal').classList.add('hidden'); loadWeek(WK.current); };
+  };
+  draw(); $('modal').classList.remove('hidden');
+}
+
+/* ---------- Sơ đồ kệ ---------- */
+async function openMap() {
+  show('vMap'); $('grid').innerHTML = '<div>⏳ Đang tải...</div>';
+  try { ST = {}; (await api('getStatus')).status.forEach(s => ST[s.shelf + '|' + s.task] = s); await loadMapWeek(''); } catch (e) { $('grid').textContent = '❌ ' + e.message; }
+}
+async function loadMapWeek(w) { MW = await api('getMapWeek', { week: w || '' }); renderMap(); }
+const isWc = t => /ve sinh|toilet|\bwc\b/.test(String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'));
+function last(id) {   // thao tác mới nhất của kệ
+  return JOBS.map(j => ST[id + '|' + j[0]]).filter(Boolean).sort((a, b) => (a.doneAt < b.doneAt ? 1 : -1))[0];
+}
+function fresh(id) { const s = ST[id + '|CLEAN']; return !!s && Date.now() - new Date(s.doneAt) < TWO_WEEKS; }   // quá 2 tuần tự về trắng
+function renderMap() {
+  const g = $('grid'), L = LAYOUT, M = MW, isCur = M.week === M.current, byShelf = {}; g.innerHTML = '';
+  if (!isCur) M.logs.forEach(l => (byShelf[l.shelf] = byShelf[l.shelf] || []).push(l));
+  const nDaily = M.daily.filter(d => d.doneAt).length;
+  const wks = M.weeks.includes(M.week) ? M.weeks : [M.week].concat(M.weeks);
+  $('mwSel').innerHTML = wks.map(w => '<option value="' + w + '"' + (w === M.week ? ' selected' : '') + '>' + (w === M.current ? 'Tuần này' : 'Tuần') + ' ' + wkLabel(w) + '</option>').join('');
+  $('mwSum').textContent = isCur ? '' : '📊 Báo cáo: ' + Object.keys(byShelf).length + ' kệ có thao tác · vệ sinh theo ngày ' + nDaily + '/7';
+  $('legend').innerHTML = (isCur ? '<span>Chưa vệ sinh / quá 2 tuần</span><span class="f">Đã vệ sinh trong 2 tuần</span>' : '<span>Không vệ sinh trong tuần</span><span class="f">Có vệ sinh trong tuần</span>') + '<span class="w">Vệ sinh theo ngày</span>';
+  g.style.gridTemplateColumns = 'repeat(' + L.cols + ',minmax(40px,1fr))'; g.style.gridTemplateRows = 'repeat(' + L.rows + ',22px)';
+  const place = (el, o) => { el.style.gridColumn = (o.c1 + 1) + '/' + (o.c2 + 2); el.style.gridRow = (o.r1 + 1) + '/' + (o.r2 + 2); g.appendChild(el); };
+  L.labels.forEach(o => {
+    if (isWc(o.t)) {   // Nhà vệ sinh: bấm để ghi vệ sinh theo ngày (thứ 2 → chủ nhật)
+      const d = document.createElement('button'); d.className = 'lb wc'; d.title = 'Vệ sinh theo ngày';
+      const n = document.createElement('span'); n.textContent = o.t; d.appendChild(n);
+      const i = document.createElement('i'); i.textContent = 'Theo ngày · ' + nDaily + '/7'; d.appendChild(i);
+      d.onclick = openDaily; place(d, o); return;
+    }
+    const d = document.createElement('div'); d.className = 'lb'; d.textContent = o.t; place(d, o);
+  });
+  L.blocks.forEach(o => {
+    const b = document.createElement('button'), s = isCur ? last(o.id) : null, rep = byShelf[o.id];
+    b.className = 'sh' + ((isCur ? fresh(o.id) : !!rep && rep.some(l => l.task === 'CLEAN')) ? ' fresh' : '');
+    const h = document.createElement('b'); h.textContent = o.name || o.code; b.appendChild(h);
+    const c = document.createElement('i'); c.textContent = o.code; b.appendChild(c);
+    const info = isCur ? (s ? s.person + ' · ' + fmt(s.doneAt) : '') : (rep ? rep.length + ' thao tác' : '');
+    if (info) { const w = document.createElement('span'); w.className = 'who'; w.textContent = info; b.appendChild(w); }
+    b.title = (o.name || '') + ' ' + o.code; b.onclick = () => (isCur ? openShelf(o) : openShelfReport(o)); place(b, o);
+  });
+  requestAnimationFrame(fitText);
+}
+/* Tự thu nhỏ chữ cho vừa từng ô; ô quá nhỏ thì ẩn dòng người làm (xem đầy đủ khi bấm vào kệ) */
+function fitText() {
+  document.querySelectorAll('#grid .sh, #grid .lb').forEach(el => {
+    const over = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    let k = 1; el.style.setProperty('--k', 1);
+    while (over() && k > 0.6) { k = Math.round((k - 0.05) * 100) / 100; el.style.setProperty('--k', k); }
+    const w = el.querySelector('.who'); if (w && over()) { w.style.display = 'none'; }
+    while (over() && k > 0.5) { k = Math.round((k - 0.05) * 100) / 100; el.style.setProperty('--k', k); }
+  });
+}
+function openShelf(o) {
+  shelfOpen = o; const sh = $('sheet');
+  sh.innerHTML = '<h2 style="margin:0">' + esc(o.name || o.code) + ' <small style="color:var(--muted)">' + esc(o.code) + '</small></h2>' +
+    '<input class="input" id="who" placeholder="Tên người thực hiện" style="margin:12px 0 4px">' +
+    JOBS.map(j => { const s = ST[o.id + '|' + j[0]]; return '<div class="job"><div><b>' + j[1] + '</b><small>' + (s ? esc(s.person) + ' · ' + fmt(s.doneAt) : 'Chưa thực hiện') + '</small></div><div class="acts">' + (s ? '<button class="btn r" data-d="' + j[0] + '" title="Xoá ghi nhận (bấm nhầm)">🗑</button>' : '') + '<button class="btn g" data-j="' + j[0] + '">✔ Xong</button></div></div>'; }).join('') +
+    '<button class="btn" id="bClose" style="width:100%;margin-top:12px">Đóng</button>';
+  $('who').value = ls('gv_who') || '';
+  sh.querySelectorAll('[data-j]').forEach(b => b.onclick = () => done(b.dataset.j, b));
+  sh.querySelectorAll('[data-d]').forEach(b => b.onclick = () => del(b.dataset.d, b));
+  $('bClose').onclick = () => $('modal').classList.add('hidden');
+  $('modal').classList.remove('hidden');
+}
+async function done(job, btn) {
+  const person = $('who').value.trim(); if (!person) { toast('Vui lòng nhập tên người thực hiện'); $('who').focus(); return; }
+  ls('gv_who', person); btn.disabled = true;
+  try {
+    const r = await api('mark', { shelf: shelfOpen.id, task: job, person });
+    ST[r.shelf + '|' + r.task] = r; renderMap(); openShelf(shelfOpen); toast('Đã ghi nhận');
+  } catch (e) { toast('❌ ' + e.message); btn.disabled = false; }
+}
+async function del(job, btn) {   // xoá ghi nhận khi nhân viên bấm nhầm
+  const name = (JOBS.find(j => j[0] === job) || [, job])[1];
+  if (!confirm('Xoá ghi nhận "' + name + '" của kệ này?')) return;
+  btn.disabled = true;
+  try {
+    const r = await api('unmark', { shelf: shelfOpen.id, task: job });
+    if (r.prev) ST[shelfOpen.id + '|' + job] = r.prev; else delete ST[shelfOpen.id + '|' + job];   // quay về lần ghi nhận trước (nếu có)
+    renderMap(); openShelf(shelfOpen); toast('Đã xoá ghi nhận');
+  } catch (e) { toast('❌ ' + e.message); btn.disabled = false; }
+}
+
+/* Báo cáo kệ của tuần cũ (chỉ xem) */
+function openShelfReport(o) {
+  const sh = $('sheet'), L2 = MW.logs.filter(l => l.shelf === o.id);
+  sh.innerHTML = '<h2 style="margin:0">' + esc(o.name || o.code) + ' <small style="color:var(--muted)">' + esc(o.code) + '</small></h2>' +
+    '<p class="hint" style="margin:4px 0 8px">Báo cáo tuần ' + wkLabel(MW.week) + '</p>' +
+    JOBS.map(j => {
+      const es = L2.filter(l => l.task === j[0]).sort((a, b) => (a.doneAt < b.doneAt ? -1 : 1));
+      return '<div class="job"><div><b>' + j[1] + '</b>' + (es.length ? es.map(e => '<small>' + esc(e.person) + ' · ' + fmt(e.doneAt) + '</small>').join('') : '<small>Không có thao tác</small>') + '</div></div>';
+    }).join('') + '<button class="btn" id="bClose" style="width:100%;margin-top:12px">Đóng</button>';
+  $('bClose').onclick = () => $('modal').classList.add('hidden');
+  $('modal').classList.remove('hidden');
+}
+/* Nhà vệ sinh: vệ sinh theo ngày, thứ 2 → chủ nhật: tên người thực hiện + ô check hoàn thành */
+const DAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+function openDaily() {
+  const M = MW, isCur = M.week === M.current, sh = $('sheet'), mon = new Date(M.week + 'T00:00:00');
+  sh.innerHTML = '<h2 style="margin:0">🚽 Vệ sinh theo ngày</h2><p class="hint" style="margin:4px 0 8px">' + (isCur ? 'Tuần này' : 'Báo cáo tuần') + ' ' + wkLabel(M.week) + '</p><div id="dl"></div>' +
+    '<button class="btn" id="bClose" style="width:100%;margin-top:12px">Đóng</button>';
+  const upd = (day, p) => { let x = M.daily.find(d => d.day === day); if (!x) { x = { day, person: '', doneAt: '' }; M.daily.push(x); } Object.assign(x, p); };
+  DAYS.forEach((nm, i) => {
+    const day = i + 1, d = M.daily.find(x => x.day === day) || { day, person: '', doneAt: '' }, future = isCur && day > M.today;
+    const row = document.createElement('div'); row.className = 'drow';
+    row.innerHTML = '<div><b>' + nm + '</b><small></small></div><input class="input" placeholder="Tên người thực hiện" maxlength="40"><button class="btn chk"></button>';
+    row.querySelector('small').textContent = d.doneAt ? '✔ ' + fmt(d.doneAt) : dm(new Date(mon.getTime() + i * 864e5));
+    const inp = row.querySelector('input'), b = row.querySelector('button'); inp.value = d.person;
+    inp.disabled = !isCur || !!d.doneAt;   // điền tên trước được cho cả ngày chưa tới
+    b.className = 'btn chk' + (d.doneAt ? ' g' : ''); b.textContent = d.doneAt ? '✔' : '☐'; b.disabled = future; b.title = d.doneAt ? 'Bấm để bỏ hoàn thành' : future ? 'Chưa tới ngày, chưa thể check' : 'Đánh dấu hoàn thành';
+    inp.onchange = async () => { try { await api('setDaily', { day, person: inp.value }); upd(day, { person: inp.value.trim() }); } catch (e) { toast('❌ ' + e.message); } };
+    b.onclick = async () => {
+      if (!isCur) return;
+      const undo = !!d.doneAt;
+      if (undo) { if (!confirm('Bỏ đánh dấu hoàn thành?')) return; }
+      else if (!inp.value.trim()) { toast('Vui lòng nhập tên người thực hiện'); inp.focus(); return; }
+      b.disabled = true;
+      try {
+        const r = await api('completeDaily', { day, person: inp.value, undo });
+        upd(day, r); if (!undo) ls('gv_who', r.person); renderMap(); openDaily(); toast(undo ? 'Đã bỏ hoàn thành' : 'Đã ghi nhận');
+      } catch (e) { toast('❌ ' + e.message); b.disabled = false; }
+    };
+    $('dl').appendChild(row);
+  });
+  $('bClose').onclick = () => $('modal').classList.add('hidden');
+  $('modal').classList.remove('hidden');
+}
+
+/* ---------- Khởi động ---------- */
+function toggleTheme() {
+  const d = document.documentElement.classList.toggle('dark');
+  try { localStorage.setItem('theme', d ? 'dark' : 'light'); } catch (e) {}
+  themeLabel();
+}
+function themeLabel() {
+  const d = document.documentElement.classList.contains('dark');
+  $('themeBtn').innerHTML = (d ? '☀️' : '🌙') + '<span class="lbl"> ' + (d ? 'Chế độ sáng' : 'Chế độ tối') + '</span>';
+}
+themeLabel();
+
+$('bGo').onclick = enter; $('inStore').onkeydown = e => { if (e.key === 'Enter') enter(); };
+$('bHome').onclick = goMain;
+$('bStore').onclick = () => { show('vStart'); $('inStore').focus(); };
+$('bFile').onclick = () => $('file').click(); $('file').onchange = onFile;
+$('bSet').onclick = () => {   // Cài đặt: tải lại sơ đồ nằm ở đây
+  const sh = $('sheet');
+  sh.innerHTML = '<h2 style="margin:0">⚙️ Cài đặt</h2><p class="hint" style="margin:4px 0 0">Cửa hàng ' + esc(STORE) + '</p>' +
+    '<button class="btn g" id="bRe" style="width:100%;margin-top:12px">📤 Tải lại sơ đồ từ file Excel</button>' +
+    '<button class="btn" id="bClose" style="width:100%;margin-top:8px">Đóng</button>';
+  $('bClose').onclick = () => $('modal').classList.add('hidden');
+  $('bRe').onclick = () => { $('modal').classList.add('hidden'); $('upStore').textContent = STORE; $('upSheet').textContent = 'TL_' + STORE; $('mUp').textContent = ''; show('vUpload'); };
+  $('modal').classList.remove('hidden');
+};
+$('bTasks').onclick = openTasks; $('bMap').onclick = openMap;
+$('bAdd').onclick = openManager;
+$('bRep').onclick = openReport; $('bRepBack').onclick = openTasks;
+$('rpSel').onchange = () => loadReport($('rpSel').value);
+$('wkSel').onchange = () => loadWeek($('wkSel').value);
+$('mwSel').onchange = () => loadMapWeek($('mwSel').value).catch(e => toast('❌ ' + e.message));
+$('modal').onclick = e => { if (e.target === $('modal')) $('modal').classList.add('hidden'); };
+/* Mở lại app sau khi qua tuần mới: tự nạp danh sách tuần mới */
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('vTasks').classList.contains('hidden') && WK && WK.week === WK.current && $('modal').classList.contains('hidden')) loadWeek(''); });
+$('inStore').value = ls('gv_store') || ''; if ($('inStore').value) enter();
+</script>
+</body>
+</html>

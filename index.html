@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Hệ thống nội bộ cửa hàng</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27%2300843D%27%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<script>
+    // Áp dụng chế độ sáng/tối ngay từ đầu để không bị nháy màu khi tải trang (dùng chung khóa 'theme' với webapp Kiểm Date)
+    try {
+        var t = localStorage.getItem('theme');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+    } catch (e) {}
+</script>
+<style>
+    /* ============ GIAO DIỆN NHẸ (giống webapp Kiểm Date): không blur, không animation ============ */
+    :root{
+        --bg:#eef2f0; --card:#ffffff; --text:#1f2a24; --muted:#66756d; --border:#dbe3de;
+        --input:#ffffff; --soft:#f3f6f4;
+        --green:#00843D; --green-d:#006c31; --red:#EE2E24; --red-d:#d62219;
+    }
+    .dark{
+        --bg:#0e1311; --card:#171d1a; --text:#e8efeb; --muted:#93a39a; --border:#2a342f;
+        --input:#1f2723; --soft:#1f2723;
+        color-scheme:dark;
+    }
+    *{ box-sizing:border-box; }
+    html{ -webkit-text-size-adjust:100%; }
+    body{
+        margin:0; background:var(--bg); color:var(--text);
+        font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+        font-size:14px; line-height:1.4; -webkit-tap-highlight-color:transparent;
+    }
+    button{ font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
+    .container{ max-width:1280px; margin:0 auto; padding:16px; }
+
+    /* Thanh trên */
+    .topbar{
+        background:#0f1a15; color:#fff; border-radius:16px; padding:14px 16px; margin-bottom:16px;
+        display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+        box-shadow:inset 0 3px 0 var(--green);
+    }
+    .brand{ display:flex; align-items:center; gap:12px; min-width:0; }
+    .brand img{ width:48px; height:48px; border-radius:12px; background:#fff; padding:2px; object-fit:cover; flex-shrink:0; }
+    .brand h1{ margin:0; font-size:17px; font-weight:700; }
+    .brand h1 .sep{ color:var(--red); }
+    .brand h1 .accent{ color:#34d399; }
+    .brand p{ margin:2px 0 0; color:#a1a1aa; font-size:12px; }
+    .top-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+
+    /* Nút */
+    .btn{ border:0; border-radius:10px; padding:9px 14px; font-weight:600; color:#fff; background:#52525b; }
+    .btn:active{ opacity:.8; }
+    .btn-ghost{ background:rgba(255,255,255,.14); color:#d1fae5; }
+    .btn-ghost.logged{ background:rgba(52,211,153,.3); color:#fff; }
+    .btn-green{ background:var(--green); }
+    .btn-red{ background:var(--red); }
+    .btn-block{ width:100%; padding:12px 14px; }
+    .btn[disabled]{ opacity:.6; cursor:default; }
+    .hidden{ display:none !important; }
+
+    /* Form đăng nhập */
+    .field{ display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+    .field label{ font-weight:600; font-size:13px; }
+    .field input{
+        width:100%; background:var(--input); color:var(--text); border:1px solid var(--border);
+        border-radius:10px; padding:11px 12px; font-size:16px;
+    }
+    .field input:focus{ outline:2px solid var(--green); border-color:var(--green); }
+    .msg{ min-height:18px; margin:0 0 10px; font-size:13px; color:var(--red); }
+    .who{ margin:0 0 14px; color:var(--muted); }
+    .who b{ color:var(--text); }
+
+    /* Trang chủ: thẻ giống "home-card" của Kiểm Date */
+    .home-grid{ display:grid; grid-template-columns:1fr; gap:16px; max-width:900px; margin:20px auto; }
+    @media (min-width:700px){ .home-grid{ grid-template-columns:1fr 1fr; } }
+    @media (min-width:1024px){ .home-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); max-width:1100px; } }
+    .home-card{
+        display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left;
+        background:var(--card); border:1px solid var(--border); border-radius:20px; padding:26px; color:var(--text);
+        text-decoration:none; width:100%;
+    }
+    .home-card:active{ background:var(--soft); }
+    @media (hover:hover){ .home-card:hover{ border-color:var(--green); } }
+    .home-card .ico{ font-size:40px; line-height:1; }
+    .home-card .t{ font-size:20px; font-weight:700; }
+    .home-card .d{ color:var(--muted); }
+    .home-card.wide{ grid-column:1 / -1; }
+
+    .footer{ text-align:center; color:var(--muted); font-size:12px; margin:8px 0 16px; }
+
+    /* Cửa sổ chọn Cycle (giống cửa sổ Cài đặt của Kiểm Date) */
+    .overlay{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:16px; z-index:50; }
+    .overlay.hidden{ display:none; }
+    .panel{ background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; }
+    .modal{ width:100%; max-width:460px; max-height:90vh; overflow-y:auto; }
+    .modal-head{ display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:12px; }
+    .modal-head h3{ margin:0; font-size:16px; }
+    .modal-head .btn{ width:34px; padding:6px 0; }
+    .sheet-options{ display:flex; flex-direction:column; gap:10px; }
+    .sheet-option{
+        display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:12px;
+        background:var(--soft); border:1px solid var(--border); color:var(--text);
+        text-decoration:none; font-size:15px; font-weight:700;
+    }
+    .sheet-option:active{ background:var(--border); }
+    @media (hover:hover){ .sheet-option:hover{ border-color:var(--green); } }
+    .sheet-option .sheet-icon{ font-size:22px; line-height:1; }
+
+    body.locked .container{ display:none; }
+    #gate{ background:var(--bg); z-index:100; }
+    .note{ color:var(--muted); font-size:12.5px; margin:0 0 12px; }
+    .linkbtn{ background:none; border:0; color:var(--green); font-weight:600; padding:10px; width:100%; text-decoration:underline; }
+    .adminbox{ border-top:1px solid var(--border); margin-top:14px; padding-top:12px; }
+
+    /* ============ ĐIỆN THOẠI ============ */
+    @media screen and (max-width:767px){
+        body{ font-size:15px; }
+        .container{ padding:10px; padding-left:max(10px,env(safe-area-inset-left)); padding-right:max(10px,env(safe-area-inset-right)); }
+        .topbar{ flex-wrap:nowrap; padding:10px 12px; margin-bottom:12px; border-radius:14px; }
+        .brand img{ width:40px; height:40px; }
+        .brand h1{ font-size:14px; line-height:1.25; }
+        .brand h1 .sep{ display:none; }
+        .brand h1 .accent{ display:block; font-size:12px; }
+        .brand p{ display:none; }
+        .top-actions{ flex-wrap:nowrap; flex-shrink:0; }
+        .btn-ghost .lbl{ display:none; }
+        .btn{ min-height:44px; }
+        .home-grid{ gap:10px; margin:12px auto; }
+        .home-card{
+            display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:14px; row-gap:2px; align-items:center;
+            padding:14px 16px; border-radius:16px;
+        }
+        .home-card .ico{
+            grid-row:1 / span 2; width:48px; height:48px; border-radius:14px; font-size:26px;
+            display:flex; align-items:center; justify-content:center; background:var(--soft);
+        }
+        .home-card .t{ font-size:16px; }
+        .home-card .d{ font-size:12.5px; }
+        .overlay{ align-items:flex-end; padding:0; padding-bottom:0; }
+        .modal{ max-width:none; border-radius:18px 18px 0 0; max-height:92vh; padding-bottom:calc(18px + env(safe-area-inset-bottom, 0px)); }
+    }
+</style>
+</head>
+<body>
+<script>try{var _s=JSON.parse(localStorage.getItem("hub_session"));if(!(_s&&_s.token&&_s.exp>Date.now()))document.body.classList.add("locked");}catch(e){document.body.classList.add("locked");}</script>
+
+<div class="container">
+    <header class="topbar">
+        <div class="brand">
+            <span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:#00843D;font-size:20px;line-height:1;flex-shrink:0">🏠</span>
+            <div>
+                <h1><span class="accent">Hệ thống nội bộ cửa hàng</span></h1>
+                <p>Thực hiện bởi Lâm Huy</p>
+            </div>
+        </div>
+        <div class="top-actions">
+            <button id="settingsBtn" class="btn btn-ghost" type="button" aria-label="Cài đặt">⚙️<span class="lbl"> Cài đặt</span></button>
+            <button id="themeToggleBtn" class="btn btn-ghost" type="button" onclick="toggleTheme()">🌙<span class="lbl"> Chế độ tối</span></button>
+        </div>
+    </header>
+
+    <section class="home-grid">
+        <button type="button" class="home-card wide" id="cycle7Btn">
+            <span class="ico">🔁</span>
+            <span class="t">Cycle 9</span>
+            <span class="d">Xem recap theo Cycle hoặc 7Cafe</span>
+        </button>
+
+        <a href="todo.html" class="home-card">
+            <span class="ico">⏰</span>
+            <span class="t">Todo List</span>
+            <span class="d">Công việc cần làm và báo thức</span>
+        </a>
+
+        <a href="kiemtragia.html" class="home-card">
+            <span class="ico">🔍</span>
+            <span class="t">Tra cứu sản phẩm</span>
+            <span class="d">Check giá, quét mã vạch &amp; return</span>
+        </a>
+
+        <a href="kiemdate.html" class="home-card">
+            <span class="ico">📋</span>
+            <span class="t">Kiểm date</span>
+            <span class="d">Kiểm date sản phẩm ca làm việc</span>
+        </a>
+
+        <a href="congthuc.html" class="home-card">
+            <span class="ico">📖</span>
+            <span class="t">Tra cứu công thức</span>
+            <span class="d">Hỗ trợ tra cứu công thức nhanh</span>
+        </a>
+
+        <a href="tagin.html" class="home-card">
+            <span class="ico">🖨️</span>
+            <span class="t">Barcode tag in</span>
+            <span class="d">Hỗ trợ scan barcode in tag</span>
+        </a>
+
+        <a href="timestamp.html" class="home-card">
+            <span class="ico">📷</span>
+            <span class="t">Camera timestamp</span>
+            <span class="d">Chụp ảnh báo cáo kèm giờ &amp; địa chỉ</span>
+        </a>
+
+        <a href="giaoviec.html" class="home-card">
+            <span class="ico">🗺️</span>
+            <span class="t">Giao việc</span>
+            <span class="d">Giao việc theo sơ đồ kệ</span>
+        </a>
+
+        <a href="daotao.html" class="home-card">
+            <span class="ico">🎓</span>
+            <span class="t">Đào tạo</span>
+            <span class="d">Theo dõi tiến độ đào tạo nhân viên mới 60 ngày</span>
+        </a>
+
+        <!-- Tính năng ẩn: chỉ hiện khi tài khoản có quyền (data-feature khớp cột "features" trong sheet Stores). MTOz không cần quyền. -->
+        <a href="qa_expired.html" class="home-card hidden" data-feature="qa_expired">
+            <span class="ico">📊</span>
+            <span class="t">QA &amp; Expired</span>
+            <span class="d">Xem điểm chấm QA và hàng hết hạn</span>
+        </a>
+
+        <a href="mtoz.html" class="home-card">
+            <span class="ico">📦</span>
+            <span class="t">Kiểm đếm MTOz</span>
+            <span class="d">Kiểm đếm nguyên liệu &amp; bán thành phẩm</span>
+        </a>
+
+    </section>
+
+    <div class="footer">&copy; 2026 made by LamHuy</div>
+</div>
+
+<!-- Cửa sổ chọn Cycle -->
+<div class="overlay hidden" id="sheetOverlay">
+    <div class="panel modal" id="sheet">
+        <div class="modal-head">
+            <h3>🔁 Cycle 9</h3>
+            <button type="button" class="btn" id="sheetCancel" aria-label="Đóng">✕</button>
+        </div>
+        <div class="sheet-options">
+            <a href="7cycle.html" class="sheet-option">
+                <span class="sheet-icon">🔄</span>Cycle recap
+            </a>
+            <a href="7cafe.html" class="sheet-option">
+                <span class="sheet-icon">☕</span>7Cafe recap
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Cổng đăng nhập cửa hàng (bắt buộc mỗi lần vào trang chủ khi chưa có phiên) -->
+<div class="overlay hidden" id="gate">
+    <div class="panel modal">
+        <div class="modal-head"><h3 id="gateTitle">🔐 Đăng nhập cửa hàng</h3></div>
+
+        <form id="fLogin" autocomplete="on">
+            <div class="field"><label for="gUser">Tài khoản (số cửa hàng)</label>
+                <input id="gUser" type="text" inputmode="numeric" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+            <div class="field"><label for="gPass">Mật khẩu</label>
+                <input id="gPass" type="password" autocomplete="current-password" required></div>
+            <p class="note">Công cụ nội bộ của cửa hàng. Không nhập mật khẩu email hay tài khoản công ty vào đây.</p>
+            <p class="msg" id="mLogin" role="alert"></p>
+            <button type="submit" class="btn btn-green btn-block" id="bLogin">Đăng nhập</button>
+            <button type="button" class="linkbtn" id="toReg">Cửa hàng chưa có tài khoản? Tạo tài khoản</button>
+        </form>
+
+
+        <form id="fReg" class="hidden">
+            <p class="note">Nhập số cửa hàng để tạo tài khoản. <b>Tài khoản và mật khẩu ban đầu đều là số cửa hàng</b>; bạn có thể đổi mật khẩu sau trong ⚙️ Tài khoản.</p>
+            <div class="field"><label for="gStore">Số cửa hàng</label>
+                <input id="gStore" type="text" inputmode="numeric" maxlength="6" autocomplete="off" required></div>
+            <p class="msg" id="mReg" role="alert"></p>
+            <button type="submit" class="btn btn-green btn-block" id="bReg">Tạo tài khoản</button>
+            <button type="button" class="linkbtn" id="toLogin">← Quay lại đăng nhập</button>
+        </form>
+
+        <form id="fChg" class="hidden">
+            <p class="note">Mật khẩu mới gồm đúng <b>6 chữ số</b>.</p>
+            <div class="field" id="chgOldWrap"><label for="gOld">Mật khẩu hiện tại</label>
+                <input id="gOld" type="password" inputmode="numeric" autocomplete="current-password"></div>
+            <div class="field"><label for="gNew">Mật khẩu mới (6 chữ số)</label>
+                <input id="gNew" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></div>
+            <div class="field"><label for="gNew2">Nhập lại mật khẩu mới</label>
+                <input id="gNew2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></div>
+            <p class="msg" id="mChg" role="alert"></p>
+            <button type="submit" class="btn btn-green btn-block" id="bChg">Đổi mật khẩu</button>
+            <button type="button" class="linkbtn" id="chgCancel">Hủy</button>
+        </form>
+    </div>
+</div>
+
+<!-- Bảng tài khoản -->
+<div class="overlay hidden" id="loginOverlay">
+    <div class="panel modal">
+        <div class="modal-head">
+            <h3>⚙️ Tài khoản</h3>
+            <button type="button" class="btn" id="loginClose" aria-label="Đóng">✕</button>
+        </div>
+        <p class="who">Đang đăng nhập: <b id="whoName"></b></p>
+        <button type="button" class="btn btn-green btn-block" id="openChg" style="margin-bottom:10px">Đổi mật khẩu</button>
+        <button type="button" class="btn btn-red btn-block" id="logoutBtn">Đăng xuất</button>
+        <div class="adminbox hidden" id="adminBox">
+            <div class="field"><label for="rsStore">Admin: đặt lại mật khẩu cửa hàng về số cửa hàng</label>
+                <input id="rsStore" type="text" inputmode="numeric" maxlength="6" placeholder="Số cửa hàng"></div>
+            <p class="msg" id="mRs" role="alert"></p>
+            <button type="button" class="btn btn-block" id="bRs">Đặt lại mật khẩu</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function syncThemeBtn() {
+        var dark = document.documentElement.classList.contains('dark');
+        document.getElementById('themeToggleBtn').innerHTML =
+            (dark ? '☀️' : '🌙') + '<span class="lbl"> ' + (dark ? 'Chế độ sáng' : 'Chế độ tối') + '</span>';
+    }
+    function toggleTheme() {
+        var dark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+        syncThemeBtn();
+    }
+    syncThemeBtn();
+
+    (function(){
+        var btn = document.getElementById('cycle7Btn');
+        var overlay = document.getElementById('sheetOverlay');
+        var cancel = document.getElementById('sheetCancel');
+        function open(){ overlay.classList.remove('hidden'); }
+        function close(){ overlay.classList.add('hidden'); }
+        btn.addEventListener('click', open);
+        cancel.addEventListener('click', close);
+        overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
+        document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+    })();
+
+    /* ============ ĐĂNG NHẬP THEO CỬA HÀNG (backend: hub-backend.gs) ============ */
+    var HUB_API = "https://script.google.com/macros/s/AKfycbzQj1ADrFFHyaCPARFNXzs5aBicbgVFklN6w8XEMzOMwAMH-eVly-mkAcBzyPEgtFoR2g/exec";
+    var SESSION_KEY = 'hub_session';
+    function $(id) { return document.getElementById(id); }
+
+    function loadSession() {
+        try { var s = JSON.parse(localStorage.getItem(SESSION_KEY)); if (s && s.token && s.exp > Date.now()) return s; } catch (e) {}
+        return null;
+    }
+    function saveSession(s) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {} }
+    function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+    function hubApi(action, payload) {
+        return fetch(HUB_API, {
+            method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+        }).then(function (r) { return r.text(); }).then(function (t) {
+            var j = JSON.parse(t);
+            if (!j.ok) { var err = new Error(j.error || 'Lỗi không rõ'); err.server = true; throw err; }
+            return j.data;
+        });
+    }
+    function errText(err) { return err.server ? err.message : 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'; }
+    function canUse(s, feature) { var f = (s && s.features) || []; return f.indexOf('*') !== -1 || f.indexOf(feature) !== -1; }
+    function toSession(d, user) { return { token: d.token, exp: d.exp, name: d.name, user: user, store: d.store, admin: !!d.admin, features: d.features || [], mustChange: !!d.mustChange }; }
+    function busy(btn, on, label) { btn.disabled = on; btn.textContent = on ? 'Đang xử lý...' : label; }
+
+    function applyAccess() {
+        var s = loadSession(), ok = !!s;
+        var cards = document.querySelectorAll('[data-feature]');
+        for (var i = 0; i < cards.length; i++) cards[i].classList.toggle('hidden', !(ok && canUse(s, cards[i].getAttribute('data-feature'))));
+        $('whoName').textContent = s ? (s.admin ? 'Admin' : 'Cửa hàng ' + s.store) : '';
+        $('adminBox').classList.toggle('hidden', !(s && s.admin));
+    }
+
+    var FORMS = { login: 'fLogin', reg: 'fReg', chg: 'fChg' };
+    var TITLES = { login: '🔐 Đăng nhập cửa hàng', reg: '🏪 Tạo tài khoản cửa hàng', chg: '🔑 Đổi mật khẩu' };
+    function gate(mode, voluntary) {
+        document.body.classList.add('locked');
+        $('gate').classList.remove('hidden');
+        $('loginOverlay').classList.add('hidden');
+        for (var m in FORMS) $(FORMS[m]).classList.toggle('hidden', m !== mode);
+        $('gateTitle').textContent = TITLES[mode];
+        ['mLogin', 'mReg', 'mChg'].forEach(function (id) { $(id).textContent = ''; $(id).style.color = ''; });
+        ['gPass', 'gOld', 'gNew', 'gNew2'].forEach(function (id) { $(id).value = ''; });
+        var f = { login: 'gUser', reg: 'gStore', chg: 'gOld' }[mode];
+        setTimeout(function () { $(f).focus(); }, 60);
+    }
+    function unlock() {
+        $('gate').classList.add('hidden');
+        document.body.classList.remove('locked');
+        applyAccess();
+    }
+    function toLogin() { clearSession(); applyAccess(); gate('login'); }
+
+    $('toReg').addEventListener('click', function () { gate('reg'); });
+    $('toLogin').addEventListener('click', function () { gate('login'); });
+    $('chgCancel').addEventListener('click', unlock);
+    ['gStore', 'gNew', 'gNew2'].forEach(function (id) {
+        $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
+    });
+
+    /* Đăng nhập: tài khoản = số cửa hàng */
+    $('fLogin').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var u = $('gUser').value.trim(), p = $('gPass').value;
+        if (!u || !p) { $('mLogin').textContent = 'Nhập tài khoản và mật khẩu.'; return; }
+        busy($('bLogin'), true);
+        hubApi('login', { username: u, password: p }).then(function (d) {
+            saveSession(toSession(d, u)); unlock();
+        }).catch(function (err) { $('mLogin').textContent = errText(err); })
+          .then(function () { busy($('bLogin'), false, 'Đăng nhập'); $('gPass').value = ''; });
+    });
+
+    /* Tạo tài khoản: chỉ cần số cửa hàng (tài khoản = mật khẩu = số cửa hàng), vào thẳng trang chủ */
+    $('fReg').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var st = $('gStore').value.trim();
+        if (!/^\d{1,6}$/.test(st)) { $('mReg').textContent = 'Số cửa hàng gồm 1–6 chữ số.'; return; }
+        busy($('bReg'), true);
+        hubApi('register', { store: st }).then(function (d) {
+            saveSession(toSession(d, st)); unlock();
+        }).catch(function (err) { $('mReg').textContent = errText(err); })
+          .then(function () { busy($('bReg'), false, 'Tạo tài khoản'); });
+    });
+
+    /* Đổi mật khẩu (tuỳ chọn, trong ⚙️ Tài khoản) */
+    $('fChg').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var s = loadSession(), o = $('gOld').value, n = $('gNew').value, n2 = $('gNew2').value;
+        if (!s) return toLogin();
+        if (!o) { $('mChg').textContent = 'Nhập mật khẩu hiện tại.'; return; }
+        if (!/^\d{6}$/.test(n)) { $('mChg').textContent = 'Mật khẩu mới phải gồm đúng 6 chữ số.'; return; }
+        if (n !== n2) { $('mChg').textContent = 'Hai lần nhập chưa khớp.'; return; }
+        busy($('bChg'), true);
+        hubApi('changePassword', { token: s.token, oldPassword: o, newPassword: n }).then(function (d) {
+            saveSession(toSession(d, s.user)); unlock();
+        }).catch(function (err) { $('mChg').textContent = errText(err); })
+          .then(function () { busy($('bChg'), false, 'Đổi mật khẩu'); });
+    });
+
+    /* Bảng tài khoản */
+    (function () {
+        var ov = $('loginOverlay');
+        function close() { ov.classList.add('hidden'); }
+        $('settingsBtn').addEventListener('click', function () { $('mRs').textContent = ''; ov.classList.remove('hidden'); });
+        $('loginClose').addEventListener('click', close);
+        ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        $('logoutBtn').addEventListener('click', function () { close(); toLogin(); });
+        $('openChg').addEventListener('click', function () { gate('chg', true); });
+        $('bRs').addEventListener('click', function () {
+            var st = $('rsStore').value.trim(), s = loadSession();
+            if (!/^\d{1,6}$/.test(st)) { $('mRs').textContent = 'Nhập số cửa hàng (1–6 chữ số).'; return; }
+            hubApi('adminResetPassword', { token: s.token, store: st }).then(function (d) {
+                $('mRs').style.color = 'var(--green)'; $('mRs').textContent = 'Đã đặt lại CH ' + d.store + ': mật khẩu quay về số cửa hàng.'; $('rsStore').value = '';
+            }).catch(function (err) { $('mRs').style.color = ''; $('mRs').textContent = errText(err); });
+        });
+    })();
+
+    /* Khởi động: chưa đăng nhập thì khóa trang chủ bằng màn hình đăng nhập */
+    (function () {
+        var s = loadSession();
+        if (!s) { document.body.classList.add('locked'); applyAccess(); gate('login'); return; }
+        applyAccess();
+        hubApi('verify', { token: s.token }).then(function (d) {
+            s.features = d.features || []; s.name = d.name || s.name; s.store = d.store; s.admin = !!d.admin; s.mustChange = false;
+            saveSession(s); applyAccess();
+        }).catch(function (err) { if (err.server) toLogin(); });
+    })();
+</script>
+</body>
+</html>
