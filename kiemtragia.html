@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script src="auth.js?v=2"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1a15">
@@ -611,7 +612,7 @@ async function loadCatalog(force) {
     const ctrl = new AbortController();
     const to = setTimeout(() => ctrl.abort(), 45000);
     const url = API + (API.includes("?") ? "&" : "?") + "compact=1" + (force ? "&nocache=1" : "");
-    const res = await fetch(url, { signal: ctrl.signal });
+    const res = await HubAuth.fetch(url, { signal: ctrl.signal });
     clearTimeout(to);
     const data = await res.json();
     const list = normalizePayload(data);
@@ -622,7 +623,7 @@ async function loadCatalog(force) {
   } catch (err) {
     console.error(err);
     if (products.length) setSync("err", "Không kết nối được máy chủ, đang dùng dữ liệu đã lưu (" + products.length.toLocaleString("vi-VN") + " sản phẩm)");
-    else setSync("err", "Không tải được danh mục. Bấm nút tải lại ở góc trên.");
+    else setSync("err", "Không tải được danh mục: " + err.message);
   }
   btn.classList.remove("spin");
 }
@@ -1000,7 +1001,7 @@ function fieldLike(row, test) {
 }
 
 async function post(payload) {
-  const res = await fetch(API, {
+  const res = await HubAuth.fetch(API, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(payload)
