@@ -210,13 +210,14 @@ table.sum{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeri
 @media (max-width:520px){.fields{grid-template-columns:1fr}.srow .lab{width:72px}}
 
 .radar{display:block;width:100%;max-width:520px;margin:4px auto 0;font-family:var(--font)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:13px;margin-top:6px}
-.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.legend i.std{height:0;border-top:2px dashed var(--red)}
 .verdict{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font-size:14px}
 .verdict p{margin:4px 0}
 .verdict .good{color:var(--green-d)}
 .verdict .bad{color:var(--red)}
+
+.filter{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.filter button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--input);font-weight:600;font-size:14px}
+.filter button[aria-pressed="true"]{color:#fff}
 
 /* ---------- overlays ---------- */
 .overlay{
@@ -279,7 +280,8 @@ input.f.big{font-size:26px;font-weight:700;text-align:center;letter-spacing:.06e
   .prad{break-inside:avoid;page-break-after:always;break-after:page;font-size:12px}
   .prad h2{font-size:14px;margin:4px 0;text-align:center}
   .prad .radar{max-width:140mm}
-  .prad .legend,.prad .verdict{font-size:11px}
+  .prad .filter{display:none}
+  .prad .verdict{font-size:11px}
   .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center;margin-top:26px;font-size:12px;break-inside:avoid}
   .sign i{display:block;height:64px}
   .sign small{color:#555}
@@ -568,7 +570,7 @@ function save(fn){
 }
 
 /* ================= TRẠNG THÁI ================= */
-var S={store:'',items:DEFAULT_ITEMS,emps:[],scores:{},forms:{},empId:null,open:{},openFor:null,loaded:false,editing:null};
+var S={store:'',items:DEFAULT_ITEMS,emps:[],scores:{},forms:{},empId:null,open:{},openFor:null,loaded:false,editing:null,view:'final'};
 function key(empId,ma){return empId+'|'+ma;}
 function getS(empId,ma){return S.scores[key(empId,ma)]||{sa:'',sm:'',note:''};}
 function setS(empId,ma,patch){var k=key(empId,ma);S.scores[k]=Object.assign({},getS(empId,ma),patch);}
@@ -593,39 +595,39 @@ function groups(){
 var STD=3;   // điểm chuẩn: 3 = Đạt chuẩn
 var SHORT=['QA & Vệ sinh','Dịch vụ KH','Ngành hàng','Đào tạo','Upselling'];
 function shortName(g){return /QA|CS|Item|COACHING|UPSELLING/i.test(g.nhom)&&SHORT[g.no-1]||g.nhom;}
+var VIEWS={final:{label:'Final',color:'#0A8F4E'},sa:{label:'SA tự chấm',color:'#3B82F6'},sm:{label:'SM review',color:'#F26F21'}};
 function radar(empId){
   var gs=groups(),N=gs.length,st=gs.map(function(g){return stats(empId,g.list);}),cx=210,cy=165,R=112;
   function pt(i,v){var a=-Math.PI/2+i*2*Math.PI/N;return [+(cx+Math.cos(a)*R*v/5).toFixed(1),+(cy+Math.sin(a)*R*v/5).toFixed(1)];}
   function ring(v){return gs.map(function(_,i){return pt(i,v).join(',');}).join(' ');}
-  var h='<svg class="radar" viewBox="0 0 420 320" role="img" aria-label="Biểu đồ 5 góc: '+
-    gs.map(function(g,i){return esc(shortName(g))+' '+fmt(st[i].final);}).join(', ')+'">';
+  var h='<svg class="radar" viewBox="0 0 420 320" role="img" aria-label="Biểu đồ 5 góc, điểm '+VIEWS[S.view].label+': '+
+    gs.map(function(g,i){return esc(shortName(g))+' '+fmt(st[i][S.view]);}).join(', ')+'">';
   for(var v=1;v<=5;v++)h+='<polygon points="'+ring(v)+'" fill="none" stroke="currentColor" stroke-opacity=".16"/>';
   gs.forEach(function(_,i){var q=pt(i,5);h+='<line x1="'+cx+'" y1="'+cy+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="currentColor" stroke-opacity=".16"/>';});
   for(v=1;v<=5;v++)h+='<text x="'+(cx+4)+'" y="'+(pt(0,v)[1]+10)+'" font-size="9" fill="currentColor" fill-opacity=".55">'+v+'</text>';
-  h+='<polygon points="'+ring(STD)+'" fill="none" stroke="#E2262D" stroke-width="1.8" stroke-dasharray="5 4"/>';
-  function series(k,color,width,fill){
-    // Chỉ nối thành hình khi cả 5 nhóm đã có điểm, để nhóm chưa chấm không bị hiểu là 0 điểm.
-    if(st.every(function(s){return s[k]!==null;}))h+='<polygon points="'+st.map(function(s,i){return pt(i,s[k]).join(',');}).join(' ')+
-      '" fill="'+(fill?color:'none')+'" fill-opacity=".18" stroke="'+color+'" stroke-width="'+width+'" stroke-linejoin="round"/>';
-    st.forEach(function(s,i){if(s[k]!==null){var q=pt(i,s[k]);h+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+(fill?4:2.5)+'" fill="'+color+'"/>';}});
-  }
-  series('sa','#3B82F6',1.2);series('sm','#F26F21',1.2);series('final','#0A8F4E',2.6,true);
+  var k=S.view,color=VIEWS[k].color;
+  // Chỉ nối thành hình khi cả 5 nhóm đã có điểm, để nhóm chưa chấm không bị hiểu là 0 điểm.
+  if(st.every(function(s){return s[k]!==null;}))h+='<polygon points="'+st.map(function(s,i){return pt(i,s[k]).join(',');}).join(' ')+
+    '" fill="'+color+'" fill-opacity=".18" stroke="'+color+'" stroke-width="2.6" stroke-linejoin="round"/>';
+  st.forEach(function(s,i){if(s[k]!==null){var q=pt(i,s[k]);h+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="4" fill="'+color+'"/>';}});
   gs.forEach(function(g,i){
     var q=pt(i,5),dx=q[0]-cx,x=q[0]+(dx>5?8:dx<-5?-8:0),y=q[1]+(i===0?-22:q[1]>cy?16:-2);
     var anchor=dx>5?'start':dx<-5?'end':'middle';
     h+='<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="12" font-weight="600" fill="currentColor">'+esc(shortName(g))+
-      '<tspan x="'+x+'" dy="14" font-size="13" font-weight="700">'+fmt(st[i].final)+'</tspan></text>';
+      '<tspan x="'+x+'" dy="14" font-size="13" font-weight="700">'+fmt(st[i][k])+'</tspan></text>';
   });
-  h+='</svg><div class="legend"><span><i style="background:#0A8F4E"></i>Final</span><span><i style="background:#3B82F6"></i>SA tự chấm</span>'+
-    '<span><i style="background:#F26F21"></i>SM review</span><span><i class="std"></i>Điểm chuẩn '+STD+'</span></div>';
+  h+='</svg>';
+  h='<div class="filter" role="group" aria-label="Lọc điểm trên biểu đồ">'+Object.keys(VIEWS).map(function(v){
+    return '<button type="button" data-act="view" data-k="'+v+'" aria-pressed="'+(v===k)+'"'+(v===k?' style="background:'+VIEWS[v].color+';border-color:'+VIEWS[v].color+'"':'')+'>'+VIEWS[v].label+'</button>';
+  }).join('')+'</div>'+h;
   var strong=[],weak=[],missing=[];
   gs.forEach(function(g,i){
     var s=st[i],t=esc(shortName(g));
     if(s.final===null)missing.push(t);
     else (s.final>=STD?strong:weak).push(t+' ('+fmt(s.final)+(s.done<s.total?', mới chấm '+s.done+'/'+s.total:'')+')');
   });
-  h+='<div class="verdict"><p><b class="good">Điểm mạnh (đạt chuẩn):</b> '+(strong.join(', ')||'–')+'</p>'+
-    '<p><b class="bad">Cần cải thiện (dưới chuẩn):</b> '+(weak.join(', ')||'–')+'</p>'+
+  h+='<div class="verdict"><p><b class="good">Điểm mạnh (Final từ 3):</b> '+(strong.join(', ')||'–')+'</p>'+
+    '<p><b class="bad">Cần cải thiện (Final dưới 3):</b> '+(weak.join(', ')||'–')+'</p>'+
     (missing.length?'<p><b>Chưa chấm:</b> '+missing.join(', ')+'</p>':'')+'</div>';
   return h;
 }
@@ -708,7 +710,7 @@ function segHtml(who,val,label){
 function renderDetail(){
   var e=empById(S.empId),f=getF(e.id),gs=groups();
   if(S.openFor!==e.id){
-    S.open={};S.openFor=e.id;
+    S.open={};S.openFor=e.id;S.view='final';
     var first=gs.filter(function(g){return stats(e.id,g.list).done<g.list.length;})[0]||gs[0];
     if(first)S.open[first.nhom]=true;
   }
@@ -783,6 +785,7 @@ $('#view').addEventListener('click',function(ev){
   var act=t.getAttribute('data-act');
   if(act==='toggle'){var g=t.closest('.group'),m=groups()[Number(g.getAttribute('data-g'))-1].nhom;S.open[m]=!S.open[m];
     g.classList.toggle('open',!!S.open[m]);t.setAttribute('aria-expanded',!!S.open[m]);}
+  else if(act==='view'){S.view=t.getAttribute('data-k');$('#radar').innerHTML=radar(S.empId);$('#radar [data-k="'+S.view+'"]').focus({preventScroll:true});}
   else if(act==='score'){
     var ma=t.closest('.item').getAttribute('data-ma'),who=t.getAttribute('data-who'),v=Number(t.getAttribute('data-v'));
     var val=getS(S.empId,ma)[who]===v?'':v;   // bấm lại điểm đang chọn để xóa
@@ -839,7 +842,7 @@ function buildPrint(e){
     '<div class="pinfo"><div>AM Name: <b>'+esc(f.am)+'</b></div><div>SM Name: <b>'+esc(f.sm)+'</b></div>'+
     '<div>Store Name: <b>'+esc(S.store+(f.storeName?' - '+f.storeName:''))+'</b></div><div>Date: <b>'+esc(viDate(f.date))+'</b></div>'+
     '<div>Staff Name: <b>'+esc(e.name)+' ('+esc(e.id)+')</b></div><div>Position: <b>'+esc(e.role)+'</b></div></div>'+
-    '<div class="prad"><h2>Biểu đồ năng lực 5 góc</h2>'+radar(e.id)+'</div>'+
+    '<div class="prad"><h2>Biểu đồ năng lực 5 góc — điểm '+VIEWS[S.view].label+'</h2>'+radar(e.id)+'</div>'+
     '<table class="pt"><thead><tr><th style="width:24%">Tiêu chí đánh giá</th><th style="width:24%">Kết quả mong đợi (Certification Guide)</th><th style="width:8%">SA tự đánh giá (20%)</th><th style="width:8%">SM Review (80%)</th><th style="width:8%">Final Result</th><th>SM Feedback / Action Plan</th></tr></thead><tbody>'+rows+'</tbody></table>'+
     '<div class="pdate">Ngày in: '+todayStr()+'</div>'+
     '<div class="sign"><div><b>Nhân viên (SA)</b><i></i><small>(Ký, ghi rõ họ và tên)</small></div>'+
