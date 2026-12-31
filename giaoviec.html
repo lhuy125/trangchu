@@ -143,7 +143,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
   <div id="vReport" class="hidden">
     <div class="weekbar"><button class="btn" id="bRepBack">← Danh sách công việc</button><select class="input" id="rpSel" aria-label="Chọn tuần"></select><span class="sum" id="rpSum"></span></div>
     <h2 style="margin:0 0 8px;font-size:16px" id="rpTitle"></h2>
-    <div class="table-wrap"><table class="rp"><thead><tr><th>Thứ</th><th>Ca thực hiện</th><th>Nội dung công việc</th><th>Người thực hiện</th><th>Thời gian hoàn thành</th></tr></thead><tbody id="rpTb"></tbody></table></div>
+    <div class="table-wrap"><table class="rp"><thead><tr><th>Thứ</th><th>Ca thực hiện</th><th>Nội dung công việc</th><th>Người thực hiện</th><th>Thời gian hoàn thành</th><th>Ảnh</th></tr></thead><tbody id="rpTb"></tbody></table></div>
     <p class="hint">Báo cáo tự tổng hợp cả các việc được check bên sơ đồ (kiểm date, vệ sinh, bắn bảng giá từng kệ; vệ sinh nhà vệ sinh). Ca A: 6h–14h · Ca B: 14h–22h · Ca C: các giờ còn lại (22h–6h). Chỉ gồm công việc của cửa hàng đang chọn.</p>
   </div>
 
@@ -287,9 +287,9 @@ function vnParts(iso) {   // ngày + giờ theo giờ Việt Nam
 function shiftOf(h) { return h >= 6 && h < 14 ? 'A' : h >= 14 && h < 22 ? 'B' : 'C'; }
 function openReport() { show('vReport'); loadReport(''); }
 async function loadReport(w) {
-  $('rpTb').innerHTML = '<tr><td colspan="5" class="empty">⏳ Đang tải...</td></tr>';
+  $('rpTb').innerHTML = '<tr><td colspan="6" class="empty">⏳ Đang tải...</td></tr>';
   try { RP = await api('getWeek', { week: w || '' }); renderReport(); }
-  catch (e) { $('rpTb').innerHTML = '<tr><td colspan="5" class="empty" style="color:var(--red)">❌ ' + esc(e.message) + '</td></tr>'; }
+  catch (e) { $('rpTb').innerHTML = '<tr><td colspan="6" class="empty" style="color:var(--red)">❌ ' + esc(e.message) + '</td></tr>'; }
 }
 function renderReport() {
   const wk = RP.week, mon = new Date(wk + 'T00:00:00'), monUtc = Date.UTC(+wk.slice(0, 4), +wk.slice(5, 7) - 1, +wk.slice(8, 10));
@@ -313,8 +313,8 @@ function renderReport() {
         html += '<tr>';
         if (firstDay) { html += '<td class="d" rowspan="' + dayRows + '">' + name + '<br><small style="font-weight:400;color:var(--muted)">' + date + '</small></td>'; firstDay = false; }
         if (i === 0) html += '<td class="c" rowspan="' + cnt + '">' + SHIFT_T[k] + '</td>';
-        if (!list.length) html += '<td class="miss" colspan="3">ca làm chưa thực hiện vệ sinh</td>';
-        else { const t = list[i]; html += '<td>' + esc(t.task) + '</td><td>' + esc(t.person) + '</td><td class="tm">' + esc(fmt(t.doneAt)) + '</td>'; }
+        if (!list.length) html += '<td class="miss" colspan="4">ca làm chưa thực hiện vệ sinh</td>';
+        else { const t = list[i]; html += '<td>' + esc(t.task) + '</td><td>' + esc(t.person) + '</td><td class="tm">' + esc(fmt(t.doneAt)) + '</td><td>' + rpPhotoBtn(t) + '</td>'; }
         html += '</tr>';
       }
     });
@@ -568,36 +568,12 @@ const _rep = openShelfReport;
 openShelfReport = function (o) { _rep(o); photoBar($('sheet').querySelector('.job'), 'M:' + o.id, MW.week, false); };
 </script>
 <script>
-let rpRun = 0;
-const _rrp = renderReport;
-renderReport = function () {
-  _rrp();
-  let box = $('rpPhotos');
-  if (!box) { box = document.createElement('div'); box.id = 'rpPhotos'; $('rpTb').closest('.table-wrap').after(box); }
-  box.innerHTML = '<h3 style="margin:16px 0 8px">📷 Hình ảnh báo cáo</h3><div style="display:flex;flex-wrap:wrap;gap:10px"></div><p class="hint">⏳ Đang tải ảnh...</p>';
-  const grid = box.querySelector('div'), note = box.querySelector('p'), week = RP.week, run = ++rpRun;
-  const refs = new Map();
-  RP.items.forEach(t => refs.set('T:' + t.id, t.task));
-  (RP.auto || []).forEach(t => { const p = t.id.split('|'); if (p[0] === 'S') refs.set('M:' + p[1], t.task.replace(/^.* kệ /, 'Kệ ')); });
-  const queue = [...refs]; let n = 0, fail = 0;
-  const worker = async () => {
-    while (queue.length && run === rpRun) {
-      const [ref, name] = queue.shift();
-      try {
-        const list = await api('getPhotos', { ref, week });
-        if (run !== rpRun) return;
-        list.forEach(p => {
-          const f = document.createElement('figure'); f.style.cssText = 'margin:0;width:150px;cursor:pointer';
-          f.innerHTML = '<img src="' + esc(p.data) + '" style="width:150px;height:150px;object-fit:cover;border-radius:8px"><figcaption style="font-size:12px">' + esc(name) + '<br>' + fmt(p.takenAt) + '</figcaption>';
-          f.onclick = () => viewPhotos(ref, week); grid.appendChild(f); n++;
-        });
-      } catch (e) { fail++; }
-    }
-  };
-  Promise.all([worker(), worker(), worker()]).then(() => {
-    if (run === rpRun) note.textContent = fail ? '❌ Không tải được ảnh của ' + fail + ' mục, hãy mở lại báo cáo.' : n ? 'Chạm vào ảnh để phóng to.' : 'Tuần này chưa có ảnh.';
-  });
-};
+function rpPhotoBtn(t) {
+  const p = String(t.id).split('|');
+  if (p[0] === 'D') return '';
+  return '<button class="btn" data-ref="' + esc(p[0] === 'S' ? 'M:' + p[1] : 'T:' + p[0]) + '" aria-label="Xem ảnh">🖼</button>';
+}
+$('rpTb').addEventListener('click', e => { const b = e.target.closest('[data-ref]'); if (b) viewPhotos(b.dataset.ref, RP.week); });
 </script>
 </body>
 </html>
