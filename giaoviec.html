@@ -326,7 +326,7 @@ function renderReport() {
 function openManager() {
   const sh = $('sheet'), list = WK.items.map(i => ({ id: i.id, task: i.task }));
   const draw = () => {
-    sh.innerHTML = '<h2 style="margin:0">Thêm / sửa công việc</h2><p class="hint" style="margin:4px 0 0">Thay đổi áp dụng cho mọi cửa hàng từ tuần này. Báo cáo tuần cũ không đổi.</p>' +
+    sh.innerHTML = '<h2 style="margin:0">Thêm / sửa công việc</h2><p class="hint" style="margin:4px 0 0">Thay đổi chỉ áp dụng cho cửa hàng này, từ tuần này. Báo cáo tuần cũ không đổi.</p>' +
       '<div class="mrow"><input class="input" id="newT" placeholder="Công việc mới" maxlength="200"><button class="btn g" id="bNew">＋</button></div><div id="mList" style="margin-top:8px"></div>' +
       '<button class="btn" id="bClose" style="width:100%;margin-top:12px">Xong</button>';
     const box = $('mList');
@@ -566,6 +566,38 @@ const _shelf = openShelf;
 openShelf = function (o) { _shelf(o); photoBar($('sheet').querySelector('.acts'), 'M:' + o.id, '', true, () => {}); };
 const _rep = openShelfReport;
 openShelfReport = function (o) { _rep(o); photoBar($('sheet').querySelector('.job'), 'M:' + o.id, MW.week, false); };
+</script>
+<script>
+let rpRun = 0;
+const _rrp = renderReport;
+renderReport = function () {
+  _rrp();
+  let box = $('rpPhotos');
+  if (!box) { box = document.createElement('div'); box.id = 'rpPhotos'; $('rpTb').closest('.table-wrap').after(box); }
+  box.innerHTML = '<h3 style="margin:16px 0 8px">📷 Hình ảnh báo cáo</h3><div style="display:flex;flex-wrap:wrap;gap:10px"></div><p class="hint">⏳ Đang tải ảnh...</p>';
+  const grid = box.querySelector('div'), note = box.querySelector('p'), week = RP.week, run = ++rpRun;
+  const refs = new Map();
+  RP.items.forEach(t => refs.set('T:' + t.id, t.task));
+  (RP.auto || []).forEach(t => { const p = t.id.split('|'); if (p[0] === 'S') refs.set('M:' + p[1], t.task.replace(/^.* kệ /, 'Kệ ')); });
+  const queue = [...refs]; let n = 0, fail = 0;
+  const worker = async () => {
+    while (queue.length && run === rpRun) {
+      const [ref, name] = queue.shift();
+      try {
+        const list = await api('getPhotos', { ref, week });
+        if (run !== rpRun) return;
+        list.forEach(p => {
+          const f = document.createElement('figure'); f.style.cssText = 'margin:0;width:150px;cursor:pointer';
+          f.innerHTML = '<img src="' + esc(p.data) + '" style="width:150px;height:150px;object-fit:cover;border-radius:8px"><figcaption style="font-size:12px">' + esc(name) + '<br>' + fmt(p.takenAt) + '</figcaption>';
+          f.onclick = () => viewPhotos(ref, week); grid.appendChild(f); n++;
+        });
+      } catch (e) { fail++; }
+    }
+  };
+  Promise.all([worker(), worker(), worker()]).then(() => {
+    if (run === rpRun) note.textContent = fail ? '❌ Không tải được ảnh của ' + fail + ' mục, hãy mở lại báo cáo.' : n ? 'Chạm vào ảnh để phóng to.' : 'Tuần này chưa có ảnh.';
+  });
+};
 </script>
 </body>
 </html>
