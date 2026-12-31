@@ -1874,5 +1874,25 @@
     flushPullQueue_().then(fetchPullMemory_);
     window.addEventListener('load', () => setTimeout(() => loadScript_(QR_URL, 'Html5Qrcode').catch(() => {}), 800));
 </script>
+<script>
+const _rr = renderReport;
+renderReport = function () {
+  _rr.apply(this, arguments);
+  document.querySelectorAll('td.delc').forEach(td => {
+    const del = td.querySelector('.del'), r = reportRows[+del.getAttribute('onclick').match(/\d+/)[0]], b = document.createElement('button');
+    b.textContent = '✏️'; b.title = 'Sửa số lượng';
+    b.onclick = async () => {
+      if (!r.area) return alert('Dòng chưa có khu vực nên không sửa được, hãy xoá và quét lại.');
+      const q = prompt('Số lượng mới: ' + r.name, r.quantity); if (!q) return;
+      try {
+        const res = await postJSON_({ action: 'sync_batch', data: [Object.assign({}, r, { quantity: q, timestamp: r.scannedAt })] });
+        if (!res.success) throw new Error(res.message);
+        loadReport();
+      } catch (e) { alert(e.message); }
+    };
+    td.prepend(b);
+  });
+};
+</script>
 </body>
 </html>

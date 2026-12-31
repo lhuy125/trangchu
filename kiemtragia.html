@@ -1119,5 +1119,23 @@ window.addEventListener("DOMContentLoaded", () => {
   $("filePolicy").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importPolicy(f); });
 });
 </script>
+<script>
+const _sp = showProduct;
+showProduct = function (p) {
+  _sp.apply(this, arguments);
+  let b = document.getElementById('bEdit');
+  if (!b) { b = document.createElement('button'); b.id = 'bEdit'; b.textContent = '✏️ Sửa sản phẩm'; $('resName').after(b); }
+  b.onclick = async () => {
+    const name = prompt('Tên sản phẩm', p.name); if (name === null) return;
+    const req = prompt('Quy định đổi trả (để trống = giữ nguyên)', p.policy || ''); if (req === null) return;
+    try {
+      let r = await post({ action: 'import', rows: [{ productId: p.id, barcode: p.bc, name }] });
+      if (!r.success) throw new Error(r.message);
+      if (req && req !== p.policy) { r = await post({ action: 'import_policy', rows: [{ productId: p.id, name, requirement: req }] }); if (!r.success) throw new Error(r.message); p.policy = req; }
+      p.name = name || p.name; showProduct(p); refreshCatalog(); alert('Đã lưu');
+    } catch (e) { alert(e.message); }
+  };
+};
+</script>
 </body>
 </html>

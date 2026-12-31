@@ -365,7 +365,7 @@ const isWc = t => /ve sinh|toilet|\bwc\b/.test(String(t).toLowerCase().normalize
 function last(id) {   // thao tác mới nhất của kệ
   return JOBS.map(j => ST[id + '|' + j[0]]).filter(Boolean).sort((a, b) => (a.doneAt < b.doneAt ? 1 : -1))[0];
 }
-function fresh(id) { const s = ST[id + '|CLEAN']; return !!s && Date.now() - new Date(s.doneAt) < TWO_WEEKS; }   // quá 2 tuần tự về trắng
+function fresh(id) { const s = ST[id + '|ALL']; return !!s && Date.now() - new Date(s.doneAt) < TWO_WEEKS; }   // quá 2 tuần tự về trắng
 function renderMap() {
   const g = $('grid'), L = LAYOUT, M = MW, isCur = M.week === M.current, byShelf = {}; g.innerHTML = '';
   if (!isCur) M.logs.forEach(l => (byShelf[l.shelf] = byShelf[l.shelf] || []).push(l));
@@ -387,7 +387,7 @@ function renderMap() {
   });
   L.blocks.forEach(o => {
     const b = document.createElement('button'), s = isCur ? last(o.id) : null, rep = byShelf[o.id];
-    b.className = 'sh' + ((isCur ? fresh(o.id) : !!rep && rep.some(l => l.task === 'CLEAN')) ? ' fresh' : '');
+    b.className = 'sh' + ((isCur ? fresh(o.id) : !!rep && rep.some(l => l.task === 'ALL')) ? ' fresh' : '');
     const h = document.createElement('b'); h.textContent = o.name || o.code; b.appendChild(h);
     const c = document.createElement('i'); c.textContent = o.code; b.appendChild(c);
     const info = isCur ? (s ? s.person + ' · ' + fmt(s.doneAt) : '') : (rep ? rep.length + ' thao tác' : '');
@@ -517,6 +517,55 @@ $('modal').onclick = e => { if (e.target === $('modal')) $('modal').classList.ad
 /* Mở lại app sau khi qua tuần mới: tự nạp danh sách tuần mới */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('vTasks').classList.contains('hidden') && WK && WK.week === WK.current && $('modal').classList.contains('hidden')) loadWeek(''); });
 $('inStore').value = ls('gv_store') || ''; if ($('inStore').value) enter();
+</script>
+<script>
+JOBS.splice(0, 3, ['ALL', 'Kiểm date + Vệ sinh + Bảng giá']);
+function shrink(file, at) {
+  return createImageBitmap(file).then(img => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); let w = 640, q = .6, d;
+    do {
+      const k = Math.min(1, w / Math.max(img.width, img.height)); c.width = img.width * k; c.height = img.height * k;
+      x.drawImage(img, 0, 0, c.width, c.height); x.fillStyle = '#000a'; x.fillRect(0, c.height - 24, c.width, 24);
+      x.fillStyle = '#fff'; x.font = '14px sans-serif'; x.fillText(at.toLocaleString('vi-VN') + ' · CH ' + STORE, 6, c.height - 7);
+      d = c.toDataURL('image/jpeg', q); w *= .85; q = Math.max(.35, q - .05);
+    } while (d.length > 49000);
+    return d;
+  });
+}
+function pickPhoto(ref, camera, after) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; if (camera) i.capture = 'environment';
+  i.onchange = async () => {
+    const f = i.files[0]; if (!f) return;
+    const at = camera ? new Date() : new Date(f.lastModified);
+    try { toast('⏳ Đang lưu ảnh...'); await api('addPhoto', { ref, takenAt: at.toISOString(), data: await shrink(f, at) }); toast('Đã lưu ảnh'); after(); }
+    catch (e) { toast('❌ ' + e.message); }
+  };
+  i.click();
+}
+async function viewPhotos(ref, week) {
+  try {
+    const list = await api('getPhotos', { ref, week });
+    if (!list.length) return toast('Chưa có ảnh');
+    const v = document.createElement('div'); v.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000e;overflow:auto;padding:16px;text-align:center;color:#fff';
+    v.innerHTML = '<p>Chạm để đóng</p>' + list.map(p => '<img src="' + esc(p.data) + '" style="max-width:100%;margin:6px 0"><div>' + fmt(p.takenAt) + '</div>').join('');
+    v.onclick = () => v.remove(); document.body.appendChild(v);
+  } catch (e) { toast('❌ ' + e.message); }
+}
+function photoBar(box, ref, week, canAdd, done) {
+  const add = (label, fn) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.onclick = fn; box.appendChild(b); };
+  if (canAdd) { add('📷', () => pickPhoto(ref, true, done)); add('➕ Ảnh', () => pickPhoto(ref, false, done)); }
+  add('🖼', () => viewPhotos(ref, week));
+}
+const _week = renderWeek;
+renderWeek = function () {
+  _week(); const cur = WK.week === WK.current;
+  if (cur) $('wkNote').textContent = 'Danh sách riêng của cửa hàng ' + STORE + '. Cần có ảnh mới bấm hoàn thành được.';
+  [...$('tb').children].slice(0, WK.items.length).forEach((tr, i) => photoBar(tr.children[2], 'T:' + WK.items[i].id, WK.week, cur, () => {}));
+};
+const _shelf = openShelf;
+openShelf = function (o) { _shelf(o); photoBar($('sheet').querySelector('.acts'), 'M:' + o.id, '', true, () => {}); };
+const _rep = openShelfReport;
+openShelfReport = function (o) { _rep(o); photoBar($('sheet').querySelector('.job'), 'M:' + o.id, MW.week, false); };
 </script>
 </body>
 </html>
